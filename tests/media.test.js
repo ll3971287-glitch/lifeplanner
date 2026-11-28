@@ -143,7 +143,9 @@ describe('书影音：表单与详情', () => {
   it('表单按品类显示专属字段并可保存', async () => {
     const w = mount(MediaFormModal, { props: { open: true, defaultCategory: 'book' } })
     await nextTick()
-    expect(document.body.textContent).toContain('进度（%）')
+    const panelHasRange = () => !!document.body.querySelector('.modal-panel input[type="range"]')
+    expect(document.body.textContent).toContain('进度')
+    expect(panelHasRange()).toBe(true)
     expect(document.body.textContent).not.toContain('总页数')
     expect(document.body.textContent).not.toContain('开始时间')
     expect(document.body.textContent).not.toContain('私密备忘录')
@@ -405,9 +407,11 @@ describe('书影音：进度百分比与观后感条目', () => {
     const titleInput = inputs.find((i) => i.placeholder === '书名')
     titleInput.value = '新书'
     titleInput.dispatchEvent(new Event('input'))
-    const progressInput = inputs.find((i) => (i.placeholder || '').includes('60'))
-    progressInput.value = '75'
-    progressInput.dispatchEvent(new Event('input'))
+    // 拖动进度滑杆到 75
+    const range = panel.querySelector('input[type="range"]')
+    expect(range).toBeTruthy()
+    range.value = '75'
+    range.dispatchEvent(new Event('input'))
     // 新增一条观后感
     const noteInput = inputs.find((i) => (i.placeholder || '').includes('写一条今天'))
     noteInput.value = '今天读完了第一章'
@@ -429,6 +433,55 @@ describe('书影音：进度百分比与观后感条目', () => {
     // 不再写旧的开始/完结时间、备忘录、总页数
     expect(saved.startDate ?? null).toBeNull() // 不再写入开始/完结时间
     expect(saved.memo).toBe('')
+    w.unmount()
+  })
+})
+
+describe('书影音：进度滑杆', () => {
+  it('滑块拖动改进度，快捷百分比与清除都生效；未设置时按状态显示', async () => {
+    const w = mount(MediaFormModal, { props: { open: true, defaultCategory: 'book' } })
+    await nextTick()
+    const panel = document.body.querySelector('.modal-panel')
+    const range = panel.querySelector('input[type="range"]')
+    expect(range.getAttribute('min')).toBe('0')
+    expect(range.getAttribute('max')).toBe('100')
+    // 未设置
+    expect(panel.textContent).toContain('未设置')
+
+    // 拖动到 40
+    range.value = '40'
+    range.dispatchEvent(new Event('input'))
+    await nextTick()
+    expect(panel.querySelector('.prog-val').textContent).toContain('40%')
+
+    // 快捷 75%
+    ;[...panel.querySelectorAll('.prog-chip')].find((b) => b.textContent === '75%').click()
+    await nextTick()
+    expect(panel.querySelector('.prog-val').textContent).toContain('75%')
+
+    // 清除
+    panel.querySelector('.prog-clear').click()
+    await nextTick()
+    expect(panel.querySelector('.prog-val').textContent).toContain('未设置')
+    // 保存后 progress = null
+    const inputs = [...panel.querySelectorAll('input')]
+    const titleInput = inputs.find((i) => i.placeholder === '书名')
+    titleInput.value = '无进度书'
+    titleInput.dispatchEvent(new Event('input'))
+    await nextTick()
+    ;[...panel.querySelectorAll('button')].find((b) => b.textContent.includes('保存')).click()
+    await nextTick()
+    expect(store.state.mediaItems[0].progress).toBeNull()
+    w.unmount()
+  })
+
+  it('已有进度时滑块回显该值', async () => {
+    const m = store.addMedia({ category: 'book', title: '已有进度', progress: 60 })
+    const w = mount(MediaFormModal, { props: { open: true, item: m } })
+    await nextTick()
+    const panel = document.body.querySelector('.modal-panel')
+    expect(panel.querySelector('input[type="range"]').value).toBe('60')
+    expect(panel.querySelector('.prog-val').textContent).toContain('60%')
     w.unmount()
   })
 })
