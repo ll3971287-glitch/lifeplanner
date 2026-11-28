@@ -68,14 +68,8 @@ export function progressInfo(item) {
     return { text: `进度 ${pct}%`, pct }
   }
   if (cat === 'game') {
-    const hours = Number(item.playHours) || 0
-    const parts = []
-    if (hours) parts.push(`${hours} 小时`)
-    const levels = (item.levels || '').split(/[\n,，、]/).map((s) => s.trim()).filter(Boolean)
-    if (levels.length) parts.push(`${levels.length} 个关卡`)
     const ach = (item.achievements || []).length
-    if (ach) parts.push(`${ach} 个成就`)
-    return { text: parts.join(' · '), pct: item.status === 'done' ? 100 : null }
+    return { text: ach ? `${ach} 个成就` : '', pct: item.status === 'done' ? 100 : null }
   }
   // 电影：单作品记录模式，无进度条
   return { text: '', pct: item.status === 'done' ? 100 : null }
