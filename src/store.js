@@ -79,7 +79,7 @@ const REWARD_PATCH_KEYS = [
 const OTHER_BUDGET_PATCH_KEYS = ['name', 'amount', 'note', 'timeHint', 'order']
 const MEDIA_PATCH_KEYS = [
   'category', 'status', 'title', 'creator', 'coverUrl', 'startDate', 'endDate', 'rating', 'tags',
-  'oneLine', 'review', 'memo', 'favorite',
+  'oneLine', 'review', 'memo', 'favorite', 'progress', 'reviewNotes',
   'totalPages', 'currentPage', 'totalEpisodes', 'watchedEpisodes', 'episodeNotes',
   'playHours', 'levels', 'achievements',
 ]
@@ -114,6 +114,20 @@ export function normalizeData(raw) {
         markIndex: 0,
         reserveMin: fc.reserveMin || 10,
       }
+    }
+    // 书影音：旧的长篇观后感（单段文本）迁移为「带日期的条目」
+    if (Array.isArray(out.mediaItems)) {
+      out.mediaItems = out.mediaItems.map((m) => {
+        if (!m || typeof m !== 'object') return m
+        const notes = Array.isArray(m.reviewNotes) ? m.reviewNotes : []
+        if (!notes.length && m.review && String(m.review).trim()) {
+          return {
+            ...m,
+            reviewNotes: [{ id: uid(), at: m.updatedAt || m.createdAt || Date.now(), text: String(m.review) }],
+          }
+        }
+        return Array.isArray(m.reviewNotes) ? m : { ...m, reviewNotes: notes }
+      })
     }
     if (raw.goalNotes && typeof raw.goalNotes === 'object' && !Array.isArray(raw.goalNotes)) {
       out.goalNotes = { ...raw.goalNotes }
@@ -1036,6 +1050,8 @@ export function createStore({ dbImpl = db, now = () => Date.now() } = {}) {
     review = '',
     memo = '',
     favorite = false,
+    progress = null,
+    reviewNotes = [],
     totalPages = 0,
     currentPage = 0,
     totalEpisodes = 0,
@@ -1060,6 +1076,8 @@ export function createStore({ dbImpl = db, now = () => Date.now() } = {}) {
       review,
       memo,
       favorite: !!favorite,
+      progress: progress == null || progress === '' ? null : Math.max(0, Math.min(100, Math.round(Number(progress) || 0))),
+      reviewNotes: Array.isArray(reviewNotes) ? reviewNotes.map((n) => ({ id: n.id || uid(), at: n.at || now(), text: n.text || '' })) : [],
       totalPages: Number(totalPages) || 0,
       currentPage: Number(currentPage) || 0,
       totalEpisodes: Number(totalEpisodes) || 0,
@@ -1081,6 +1099,12 @@ export function createStore({ dbImpl = db, now = () => Date.now() } = {}) {
     if (!m) return null
     patch(m, p, MEDIA_PATCH_KEYS)
     if ('rating' in p) m.rating = Math.max(0, Math.min(5, Number(p.rating) || 0))
+    if ('progress' in p) {
+      m.progress = p.progress == null || p.progress === '' ? null : Math.max(0, Math.min(100, Math.round(Number(p.progress) || 0)))
+    }
+    if ('reviewNotes' in p && Array.isArray(p.reviewNotes)) {
+      m.reviewNotes = p.reviewNotes.map((n) => ({ id: n.id || uid(), at: n.at || now(), text: n.text || '' }))
+    }
     m.updatedAt = now()
     scheduleSave()
     return m
