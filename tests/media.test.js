@@ -35,11 +35,10 @@ describe('书影音：进度与评分工具', () => {
     expect(progressInfo({ category: 'anime', totalEpisodes: 12, watchedEpisodes: 3 }).text).toBe('进度 25%')
     // 电影无进度条（单作品记录）
     expect(progressInfo({ category: 'movie', status: 'doing' }).pct).toBeNull()
-    // 游戏汇总时长/关卡/成就
-    const g = progressInfo({ category: 'game', playHours: 12.5, levels: '序章、第二关', achievements: ['通关', '全收集'] })
-    expect(g.text).toContain('12.5 小时')
-    expect(g.text).toContain('2 个关卡')
-    expect(g.text).toContain('2 个成就')
+    // 游戏：进度用百分比，附带成就数（时长/关卡已移除）
+    expect(progressInfo({ category: 'game', progress: 80 }).text).toBe('进度 80%')
+    const g = progressInfo({ category: 'game', achievements: ['通关', '全收集'] })
+    expect(g.text).toBe('2 个成就')
     // 已完成 → 100%
     expect(progressInfo({ category: 'movie', status: 'done' }).pct).toBe(100)
   })
@@ -163,17 +162,20 @@ describe('书影音：表单与详情', () => {
     w.unmount()
   })
 
-  it('游戏品类显示时长与关卡字段', async () => {
+  it('游戏品类用进度滑杆，不再有游玩时长与关卡记录，随笔叫「游玩随笔」', async () => {
     const w = mount(MediaFormModal, { props: { open: true, defaultCategory: 'game' } })
     await nextTick()
-    const text = document.body.textContent
-    expect(text).toContain('游玩时长（小时）')
-    expect(text).toContain('关卡记录')
+    const panel = document.body.querySelector('.modal-panel')
+    const text = panel.textContent
+    expect(text).not.toContain('游玩时长')
+    expect(text).not.toContain('关卡记录')
     expect(text).not.toContain('总页数')
+    expect(panel.querySelector('input[type="range"]')).toBeTruthy()
+    expect(text).toContain('游玩随笔')
     w.unmount()
   })
 
-  it('详情抽屉：状态切换、进度推进、集数随笔与成就', async () => {
+  it('详情抽屉：状态切换、观后感条目与成就（无单集随笔）', async () => {
     const s = store.addMedia({ category: 'series', title: '某剧', totalEpisodes: 10, watchedEpisodes: 0 })
     const w = mount(MediaDrawer, { props: { open: true, itemId: s.id } })
     await nextTick()
@@ -183,27 +185,10 @@ describe('书影音：表单与详情', () => {
     doing.click()
     await nextTick()
     expect(store.state.mediaItems[0].status).toBe('doing')
-    // +1 集
-    const bump = [...panel().querySelectorAll('button')].find((b) => b.textContent.includes('+1 集'))
-    bump.click()
-    await nextTick()
-    expect(store.state.mediaItems[0].watchedEpisodes).toBe(1)
-    // 添加单集随笔
-    const epInput = panel().querySelector('.ep-input')
-    epInput.value = '2'
-    epInput.dispatchEvent(new Event('input'))
-    const noteInput = panel().querySelector('.add-note .note-input')
-    noteInput.value = '第二集太精彩'
-    noteInput.dispatchEvent(new Event('input'))
-    await nextTick()
-    const addBtn = [...panel().querySelectorAll('.add-note button')].find((b) => b.textContent.includes('添加'))
-    addBtn.click()
-    await nextTick()
-    expect(store.state.mediaItems[0].episodeNotes).toEqual([{ ep: 2, note: '第二集太精彩' }])
-    // 删除随笔
-    panel().querySelector('.note-row .mini.del').click()
-    await nextTick()
-    expect(store.state.mediaItems[0].episodeNotes).toHaveLength(0)
+    // 单集随笔已移除
+    expect(panel().textContent).not.toContain('单集随笔')
+    expect(panel().querySelector('.add-note')).toBeNull()
+    expect(s.id).toBeTruthy()
     w.unmount()
 
     // 游戏成就
@@ -482,6 +467,47 @@ describe('书影音：进度滑杆', () => {
     const panel = document.body.querySelector('.modal-panel')
     expect(panel.querySelector('input[type="range"]').value).toBe('60')
     expect(panel.querySelector('.prog-val').textContent).toContain('60%')
+    w.unmount()
+  })
+})
+
+describe('书影音：游戏进度滑杆与随笔命名', () => {
+  it('游戏记录的进度用滑杆保存，抽屉里随笔标题为「游玩随笔」', async () => {
+    const w = mount(MediaFormModal, { props: { open: true, defaultCategory: 'game' } })
+    await nextTick()
+    const panel = document.body.querySelector('.modal-panel')
+    const inputs = [...panel.querySelectorAll('input')]
+    const titleInput = inputs.find((i) => i.placeholder === '游戏名')
+    titleInput.value = '塞尔达'
+    titleInput.dispatchEvent(new Event('input'))
+    const range = panel.querySelector('input[type="range"]')
+    range.value = '45'
+    range.dispatchEvent(new Event('input'))
+    await nextTick()
+    ;[...panel.querySelectorAll('button')].find((b) => b.textContent.includes('保存')).click()
+    await nextTick()
+    const saved = store.state.mediaItems[0]
+    expect(saved.category).toBe('game')
+    expect(saved.progress).toBe(45)
+    expect(progressInfo(saved).text).toBe('进度 45%')
+    w.unmount()
+
+    const w2 = mount(MediaDrawer, { props: { open: true, itemId: saved.id } })
+    await nextTick()
+    const text = document.querySelector('.drawer-panel').textContent
+    expect(text).toContain('游玩随笔')
+    expect(text).not.toContain('单集随笔')
+    expect(text).not.toContain('关卡记录')
+    w2.unmount()
+  })
+
+  it('剧集记录不再有单集随笔区块', async () => {
+    const m = store.addMedia({ category: 'series', title: '剧', progress: 30 })
+    const w = mount(MediaDrawer, { props: { open: true, itemId: m.id } })
+    await nextTick()
+    const text = document.querySelector('.drawer-panel').textContent
+    expect(text).toContain('观后感')
+    expect(text).not.toContain('单集随笔')
     w.unmount()
   })
 })
