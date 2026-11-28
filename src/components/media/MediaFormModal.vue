@@ -28,7 +28,7 @@
       </div>
 
       <!-- 进度百分比（书籍 / 影视 / 动画通用）：拖动滑杆调整 -->
-      <div v-if="form.category !== 'game'" class="field">
+      <div class="field">
         <div class="row-between">
           <span class="field-label" style="margin: 0">进度</span>
           <span class="prog-val" :class="{ unset: !hasProgress }">{{ hasProgress ? form.progress + '%' : '未设置（按状态显示）' }}</span>
@@ -47,18 +47,6 @@
           <button v-if="hasProgress" type="button" class="prog-clear" @click="form.progress = null">清除</button>
         </div>
       </div>
-
-      <!-- 游戏专属字段 -->
-      <template v-if="form.category === 'game'">
-        <div class="field">
-          <span class="field-label">游玩时长（小时）</span>
-          <input v-model.number="form.playHours" type="number" min="0" step="0.5" class="input" placeholder="如 32.5" />
-        </div>
-        <div class="field">
-          <span class="field-label">关卡记录（逗号或换行分隔）</span>
-          <textarea v-model="form.levels" class="input ta" rows="2" placeholder="如：序章、第二关、Boss 战" />
-        </div>
-      </template>
 
       <div class="field">
         <span class="field-label">五星评分</span>
@@ -88,7 +76,7 @@
       </div>
 
       <div class="field">
-        <span class="field-label">观后感（可随时新增一条，自动记录当天日期）</span>
+        <span class="field-label">{{ noteTitle }}（可随时新增一条，自动记录当天日期）</span>
         <div class="row gap6 note-input-row">
           <input v-model="noteInput" class="input" placeholder="写一条今天的感想，回车或点「添加」" @keyup.enter="addNote" />
           <button type="button" class="btn btn-outline btn-sm" :disabled="!noteInput.trim()" @click="addNote">添加</button>
@@ -156,8 +144,6 @@ const empty = () => ({
   favorite: false,
   progress: null,
   reviewNotes: [],
-  playHours: 0,
-  levels: '',
 })
 
 const form = reactive(empty())
@@ -178,8 +164,6 @@ function apply(m) {
   form.favorite = !!m.favorite
   form.progress = m.progress == null || m.progress === '' ? null : Number(m.progress)
   form.reviewNotes = (m.reviewNotes || []).map((n) => ({ ...n }))
-  form.playHours = m.playHours || 0
-  form.levels = m.levels || ''
 }
 
 watch(
@@ -191,6 +175,8 @@ watch(
   },
   { immediate: true }
 )
+
+const noteTitle = computed(() => (form.category === 'game' ? '游玩随笔' : '观后感'))
 
 const hasProgress = computed(() => form.progress != null && form.progress !== '')
 
