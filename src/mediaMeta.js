@@ -47,17 +47,25 @@ export function wishLabel(category) {
 export function progressInfo(item) {
   if (!item) return { text: '', pct: null }
   const cat = item.category
+  // 新口径：直接存百分比
+  if (item.progress != null && item.progress !== '') {
+    const pct = Math.max(0, Math.min(100, Math.round(Number(item.progress) || 0)))
+    return { text: `进度 ${pct}%`, pct }
+  }
+  // 旧数据兜底：按页数 / 集数换算成百分比
   if (cat === 'book') {
     const total = Number(item.totalPages) || 0
     const cur = Math.min(Number(item.currentPage) || 0, total || Number(item.currentPage) || 0)
-    if (!total) return { text: cur ? `已读 ${cur} 页` : '', pct: item.status === 'done' ? 100 : null }
-    return { text: `${cur}/${total} 页`, pct: Math.min(100, Math.round((cur / total) * 100)) }
+    if (!total) return { text: '', pct: item.status === 'done' ? 100 : null }
+    const pct = Math.min(100, Math.round((cur / total) * 100))
+    return { text: `进度 ${pct}%`, pct }
   }
   if (cat === 'series' || cat === 'anime') {
     const total = Number(item.totalEpisodes) || 0
     const cur = Number(item.watchedEpisodes) || 0
-    if (!total) return { text: cur ? `已看 ${cur} 集` : '', pct: item.status === 'done' ? 100 : null }
-    return { text: `${cur}/${total} 集`, pct: Math.min(100, Math.round((cur / total) * 100)) }
+    if (!total) return { text: '', pct: item.status === 'done' ? 100 : null }
+    const pct = Math.min(100, Math.round((cur / total) * 100))
+    return { text: `进度 ${pct}%`, pct }
   }
   if (cat === 'game') {
     const hours = Number(item.playHours) || 0
