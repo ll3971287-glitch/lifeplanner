@@ -27,30 +27,14 @@
         <SegControl :model-value="form.status" :options="statusOptions" @update:model-value="form.status = $event" />
       </div>
 
-      <!-- 品类专属字段 -->
-      <div v-if="form.category === 'book'" class="two-col">
-        <div class="field">
-          <span class="field-label">总页数</span>
-          <input v-model.number="form.totalPages" type="number" min="0" class="input" placeholder="如 320" />
-        </div>
-        <div class="field">
-          <span class="field-label">已读页数</span>
-          <input v-model.number="form.currentPage" type="number" min="0" class="input" placeholder="如 120" />
-        </div>
+      <!-- 进度百分比（书籍 / 影视 / 动画通用） -->
+      <div v-if="form.category !== 'game'" class="field">
+        <span class="field-label">进度（%）</span>
+        <input v-model.number="form.progress" type="number" min="0" max="100" step="5" class="input" placeholder="如 60（留空则显示状态进度）" />
       </div>
 
-      <div v-else-if="form.category === 'series' || form.category === 'anime'" class="two-col">
-        <div class="field">
-          <span class="field-label">总集数</span>
-          <input v-model.number="form.totalEpisodes" type="number" min="0" class="input" placeholder="如 24" />
-        </div>
-        <div class="field">
-          <span class="field-label">已看集数</span>
-          <input v-model.number="form.watchedEpisodes" type="number" min="0" class="input" placeholder="如 8" />
-        </div>
-      </div>
-
-      <template v-else-if="form.category === 'game'">
+      <!-- 游戏专属字段 -->
+      <template v-if="form.category === 'game'">
         <div class="field">
           <span class="field-label">游玩时长（小时）</span>
           <input v-model.number="form.playHours" type="number" min="0" step="0.5" class="input" placeholder="如 32.5" />
@@ -83,30 +67,27 @@
         </div>
       </div>
 
-      <div class="two-col">
-        <div class="field">
-          <span class="field-label">开始时间</span>
-          <input type="date" class="input" :value="dateStr(form.startDate)" @change="form.startDate = $event.target.value ? parseDateStr($event.target.value) : null" />
-        </div>
-        <div class="field">
-          <span class="field-label">完结时间</span>
-          <input type="date" class="input" :value="dateStr(form.endDate)" @change="form.endDate = $event.target.value ? parseDateStr($event.target.value) : null" />
-        </div>
-      </div>
-
       <div class="field">
         <span class="field-label">一句话短评</span>
         <input v-model="form.oneLine" class="input" placeholder="一句话评价…" />
       </div>
 
       <div class="field">
-        <span class="field-label">长篇观后感</span>
-        <textarea v-model="form.review" class="input ta" rows="4" placeholder="感想、摘录、分析…" />
-      </div>
-
-      <div class="field">
-        <span class="field-label">私密备忘录</span>
-        <textarea v-model="form.memo" class="input ta" rows="2" placeholder="只有自己看的备忘…" />
+        <span class="field-label">观后感（可随时新增一条，自动记录当天日期）</span>
+        <div class="row gap6 note-input-row">
+          <input v-model="noteInput" class="input" placeholder="写一条今天的感想，回车或点「添加」" @keyup.enter="addNote" />
+          <button type="button" class="btn btn-outline btn-sm" :disabled="!noteInput.trim()" @click="addNote">添加</button>
+        </div>
+        <div v-if="form.reviewNotes.length" class="note-list">
+          <div v-for="(n, i) in form.reviewNotes" :key="n.id || i" class="note-row">
+            <span class="note-date">{{ fmtDateTime(n.at) }}</span>
+            <span class="note-text">{{ n.text }}</span>
+            <button type="button" class="note-del" title="删除这条" @click="form.reviewNotes.splice(i, 1)">
+              <Icon name="x" :size="12" />
+            </button>
+          </div>
+        </div>
+        <p v-else class="muted mini">还没有观后感条目，写下第一条吧。</p>
       </div>
 
       <label class="row gap8 fav-line">
@@ -129,7 +110,7 @@ import SegControl from '../ui/SegControl.vue'
 import Icon from '../ui/Icon.vue'
 import { store } from '../../store.js'
 import { MEDIA_CATS, MEDIA_STATUS_ORDER, statusLabel, wishLabel } from '../../mediaMeta.js'
-import { fmtDate, parseDateStr } from '../../utils/date.js'
+import { fmtDate, fmtDateTime } from '../../utils/date.js'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -154,24 +135,19 @@ const empty = () => ({
   title: '',
   creator: '',
   coverUrl: '',
-  startDate: null,
-  endDate: null,
   rating: 0,
   tags: [],
   oneLine: '',
-  review: '',
-  memo: '',
   favorite: false,
-  totalPages: 0,
-  currentPage: 0,
-  totalEpisodes: 0,
-  watchedEpisodes: 0,
+  progress: null,
+  reviewNotes: [],
   playHours: 0,
   levels: '',
 })
 
 const form = reactive(empty())
 const tagInput = ref('')
+const noteInput = ref('')
 
 function apply(m) {
   Object.assign(form, empty())
@@ -181,18 +157,12 @@ function apply(m) {
   form.title = m.title
   form.creator = m.creator || ''
   form.coverUrl = m.coverUrl || ''
-  form.startDate = m.startDate
-  form.endDate = m.endDate
   form.rating = m.rating || 0
   form.tags = [...(m.tags || [])]
   form.oneLine = m.oneLine || ''
-  form.review = m.review || ''
-  form.memo = m.memo || ''
   form.favorite = !!m.favorite
-  form.totalPages = m.totalPages || 0
-  form.currentPage = m.currentPage || 0
-  form.totalEpisodes = m.totalEpisodes || 0
-  form.watchedEpisodes = m.watchedEpisodes || 0
+  form.progress = m.progress == null || m.progress === '' ? null : Number(m.progress)
+  form.reviewNotes = (m.reviewNotes || []).map((n) => ({ ...n }))
   form.playHours = m.playHours || 0
   form.levels = m.levels || ''
 }
@@ -210,6 +180,14 @@ watch(
 function dateStr(ts) {
   return ts == null ? '' : fmtDate(ts)
 }
+
+// 观后感：新增一条（自动带当天日期）
+function addNote() {
+  const text = noteInput.value.trim()
+  if (!text) return
+  form.reviewNotes.push({ id: `n${Date.now().toString(36)}`, at: Date.now(), text })
+  noteInput.value = ''
+}
 function addTag() {
   const t = tagInput.value.trim()
   if (!t) return
@@ -219,7 +197,13 @@ function addTag() {
 
 function save() {
   if (!form.title.trim()) return
-  const payload = { ...form, title: form.title.trim(), tags: [...form.tags] }
+  const payload = {
+    ...form,
+    title: form.title.trim(),
+    tags: [...form.tags],
+    progress: form.progress === '' || form.progress == null ? null : Math.max(0, Math.min(100, Math.round(Number(form.progress) || 0))),
+    reviewNotes: form.reviewNotes.map((n) => ({ ...n })),
+  }
   if (props.item) store.updateMedia(props.item.id, payload)
   else store.addMedia(payload)
   emit('saved')
@@ -278,6 +262,52 @@ function save() {
 
 .star.on {
   color: var(--warn);
+}
+
+.note-input-row {
+  align-items: center;
+}
+
+.note-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.note-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--line) 30%, transparent);
+}
+
+.note-date {
+  flex: none;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--accent-deep);
+}
+
+.note-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.note-del {
+  flex: none;
+  color: var(--text-dim);
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
 }
 
 .tag-row {
