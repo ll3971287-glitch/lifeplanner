@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { createRouter, createMemoryHistory } from 'vue-router'
-import { store, defaultState } from '../src/store.js'
+import { store, defaultState, normalizeData } from '../src/store.js'
 import { mediaOf, mediaCounts, mediaCategoryStats, mediaFavorites } from '../src/selectors.js'
 import { progressInfo, ratingStars, wishLabel } from '../src/mediaMeta.js'
 import MediaView from '../src/views/MediaView.vue'
@@ -13,7 +13,7 @@ import MediaTimeline from '../src/components/media/MediaTimeline.vue'
 import ReviewFormModal from '../src/components/review/ReviewFormModal.vue'
 import { mediaOverview, mediaTopRated, mediaTimeline, recentMedia } from '../src/selectors.js'
 import HomeView from '../src/views/HomeView.vue'
-import { DAY_MS } from '../src/utils/date.js'
+import { DAY_MS, startOfDayTs } from '../src/utils/date.js'
 
 beforeEach(() => {
   store._replace(defaultState())
@@ -25,10 +25,14 @@ afterEach(() => {
 
 describe('书影音：进度与评分工具', () => {
   it('各品类进度计算', () => {
+    // 新口径：直接存百分比
+    expect(progressInfo({ category: 'book', progress: 40 }).pct).toBe(40)
+    expect(progressInfo({ category: 'book', progress: 40 }).text).toBe('进度 40%')
+    // 旧数据兜底：页数/集数换算为百分比
     expect(progressInfo({ category: 'book', totalPages: 300, currentPage: 120 }).pct).toBe(40)
-    expect(progressInfo({ category: 'book', totalPages: 300, currentPage: 120 }).text).toBe('120/300 页')
+    expect(progressInfo({ category: 'book', totalPages: 300, currentPage: 120 }).text).toBe('进度 40%')
     expect(progressInfo({ category: 'series', totalEpisodes: 24, watchedEpisodes: 6 }).pct).toBe(25)
-    expect(progressInfo({ category: 'anime', totalEpisodes: 12, watchedEpisodes: 3 }).text).toBe('3/12 集')
+    expect(progressInfo({ category: 'anime', totalEpisodes: 12, watchedEpisodes: 3 }).text).toBe('进度 25%')
     // 电影无进度条（单作品记录）
     expect(progressInfo({ category: 'movie', status: 'doing' }).pct).toBeNull()
     // 游戏汇总时长/关卡/成就
@@ -139,8 +143,10 @@ describe('书影音：表单与详情', () => {
   it('表单按品类显示专属字段并可保存', async () => {
     const w = mount(MediaFormModal, { props: { open: true, defaultCategory: 'book' } })
     await nextTick()
-    expect(document.body.textContent).toContain('总页数')
-    expect(document.body.textContent).toContain('已读页数')
+    expect(document.body.textContent).toContain('进度（%）')
+    expect(document.body.textContent).not.toContain('总页数')
+    expect(document.body.textContent).not.toContain('开始时间')
+    expect(document.body.textContent).not.toContain('私密备忘录')
     const inputs = [...document.querySelectorAll('.modal-panel input')]
     const titleInput = inputs.find((i) => i.placeholder === '书名')
     titleInput.value = '活着'
@@ -310,12 +316,13 @@ describe('首页「最近在看」板块', () => {
     await nextTick()
     expect(w.text()).toContain('最近在看')
     expect(w.text()).toContain('正在读的书')
-    expect(w.text()).toContain('90/300 页')
+    expect(w.text()).toContain('进度 30%')
     const row = w.findAll('.h-row').find((r) => r.text().includes('正在读的书'))
     await row.trigger('click')
     await nextTick()
     expect(document.body.textContent).toContain('进度')
-    expect(document.body.textContent).toContain('私密备忘录')
+    expect(document.body.textContent).toContain('观后感')
+    expect(document.body.textContent).not.toContain('私密备忘录')
     w.unmount()
     expect(m.status).toBe('doing')
   })
@@ -357,6 +364,71 @@ describe('书影音条状视图', () => {
     const panel = document.body.querySelector('.drawer-panel')
     expect(panel).toBeTruthy()
     expect(panel.textContent).toContain('一本书')
+    w.unmount()
+  })
+})
+
+describe('书影音：进度百分比与观后感条目', () => {
+  it('观后感可不断新增条目（自动记录当天日期），可删除', async () => {
+    const m = store.addMedia({ category: 'book', title: '书', progress: 40 })
+    expect(m.progress).toBe(40)
+    expect(progressInfo(m).text).toBe('进度 40%')
+
+    store.updateMedia(m.id, {
+      reviewNotes: [{ id: 'a', at: Date.now(), text: '第一条感想' }],
+    })
+    expect(store.state.mediaItems[0].reviewNotes).toHaveLength(1)
+
+    // 追加第二条
+    store.updateMedia(m.id, {
+      reviewNotes: [...store.state.mediaItems[0].reviewNotes, { id: 'b', at: Date.now(), text: '第二条感想' }],
+    })
+    expect(store.state.mediaItems[0].reviewNotes.map((n) => n.text)).toEqual(['第一条感想', '第二条感想'])
+  })
+
+  it('旧的长篇观后感在加载时迁移为带日期的条目', () => {
+    const out = normalizeData({
+      todos: [],
+      mediaItems: [{ id: 'm1', category: 'book', title: '旧书', review: '以前写的长评', updatedAt: 1690000000000 }],
+    })
+    const item = out.mediaItems[0]
+    expect(item.reviewNotes).toHaveLength(1)
+    expect(item.reviewNotes[0].text).toBe('以前写的长评')
+    expect(item.reviewNotes[0].at).toBe(1690000000000)
+  })
+
+  it('表单里可填进度百分比并新增今天的观后感条目', async () => {
+    const w = mount(MediaFormModal, { props: { open: true, defaultCategory: 'book' } })
+    await nextTick()
+    const panel = document.body.querySelector('.modal-panel')
+    const inputs = [...panel.querySelectorAll('input')]
+    const titleInput = inputs.find((i) => i.placeholder === '书名')
+    titleInput.value = '新书'
+    titleInput.dispatchEvent(new Event('input'))
+    const progressInput = inputs.find((i) => (i.placeholder || '').includes('60'))
+    progressInput.value = '75'
+    progressInput.dispatchEvent(new Event('input'))
+    // 新增一条观后感
+    const noteInput = inputs.find((i) => (i.placeholder || '').includes('写一条今天'))
+    noteInput.value = '今天读完了第一章'
+    noteInput.dispatchEvent(new Event('input'))
+    await nextTick()
+    // 观后感那一行的「添加」按钮（标签区也有一个同名按钮）
+    panel.querySelector('.note-input-row .btn').click()
+    await nextTick()
+    expect(panel.textContent).toContain('今天读完了第一章')
+    // 保存
+    ;[...panel.querySelectorAll('button')].find((b) => b.textContent.includes('保存')).click()
+    await nextTick()
+    const saved = store.state.mediaItems[0]
+    expect(saved.title).toBe('新书')
+    expect(saved.progress).toBe(75)
+    expect(saved.reviewNotes).toHaveLength(1)
+    expect(saved.reviewNotes[0].text).toBe('今天读完了第一章')
+    expect(startOfDayTs(saved.reviewNotes[0].at)).toBe(startOfDayTs(Date.now()))
+    // 不再写旧的开始/完结时间、备忘录、总页数
+    expect(saved.startDate ?? null).toBeNull() // 不再写入开始/完结时间
+    expect(saved.memo).toBe('')
     w.unmount()
   })
 })
