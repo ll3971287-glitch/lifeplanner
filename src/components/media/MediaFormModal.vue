@@ -27,10 +27,25 @@
         <SegControl :model-value="form.status" :options="statusOptions" @update:model-value="form.status = $event" />
       </div>
 
-      <!-- 进度百分比（书籍 / 影视 / 动画通用） -->
+      <!-- 进度百分比（书籍 / 影视 / 动画通用）：拖动滑杆调整 -->
       <div v-if="form.category !== 'game'" class="field">
-        <span class="field-label">进度（%）</span>
-        <input v-model.number="form.progress" type="number" min="0" max="100" step="5" class="input" placeholder="如 60（留空则显示状态进度）" />
+        <div class="row-between">
+          <span class="field-label" style="margin: 0">进度</span>
+          <span class="prog-val" :class="{ unset: !hasProgress }">{{ hasProgress ? form.progress + '%' : '未设置（按状态显示）' }}</span>
+        </div>
+        <input
+          class="prog-range"
+          type="range"
+          min="0"
+          max="100"
+          step="5"
+          :value="hasProgress ? form.progress : 0"
+          @input="onProgressInput"
+        />
+        <div class="row gap8 prog-tools">
+          <button v-for="p in [0, 25, 50, 75, 100]" :key="p" type="button" class="prog-chip" @click="form.progress = p">{{ p }}%</button>
+          <button v-if="hasProgress" type="button" class="prog-clear" @click="form.progress = null">清除</button>
+        </div>
       </div>
 
       <!-- 游戏专属字段 -->
@@ -177,6 +192,12 @@ watch(
   { immediate: true }
 )
 
+const hasProgress = computed(() => form.progress != null && form.progress !== '')
+
+function onProgressInput(e) {
+  form.progress = Number(e.target.value)
+}
+
 function dateStr(ts) {
   return ts == null ? '' : fmtDate(ts)
 }
@@ -262,6 +283,47 @@ function save() {
 
 .star.on {
   color: var(--warn);
+}
+
+.prog-val {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--accent-deep);
+}
+
+.prog-val.unset {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.prog-range {
+  width: 100%;
+  height: 26px;
+  accent-color: var(--accent-deep);
+  cursor: pointer;
+}
+
+.prog-tools {
+  flex-wrap: wrap;
+}
+
+.prog-chip {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--muted);
+}
+
+.prog-clear {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  color: var(--danger);
+  border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent);
 }
 
 .note-input-row {
