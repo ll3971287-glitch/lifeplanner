@@ -118,25 +118,24 @@
       </div>
 
       <div class="block">
-        <h4 class="block-title">长篇观后感</h4>
-        <textarea
-          v-model="reviewBuf"
-          class="edit-area"
-          rows="5"
-          placeholder="感想、摘录、分析…（自动保存）"
-          @input="saveReview"
-        />
-      </div>
-
-      <div class="block">
-        <h4 class="block-title">私密备忘录</h4>
-        <textarea
-          v-model="memoBuf"
-          class="edit-area"
-          rows="3"
-          placeholder="只有自己看的备忘…（自动保存）"
-          @input="saveMemo"
-        />
+        <h4 class="block-title">观后感（{{ notes.length }} 条）</h4>
+        <div class="row gap6 note-add">
+          <input
+            v-model="noteInput"
+            class="edit-input"
+            placeholder="写一条今天的感想，回车添加"
+            @keyup.enter="addReviewNote"
+          />
+          <button type="button" class="btn btn-outline btn-sm" :disabled="!noteInput.trim()" @click="addReviewNote">添加</button>
+        </div>
+        <div v-if="notes.length" class="note-list">
+          <div v-for="n in sortedNotes" :key="n.id" class="note-row">
+            <span class="note-date">{{ fmtDateTime(n.at) }}</span>
+            <span class="note-text">{{ n.text }}</span>
+            <button type="button" class="mini del" @click="removeReviewNote(n.id)"><Icon name="x" :size="12" /></button>
+          </div>
+        </div>
+        <p v-else class="muted mini">还没有观后感，写下第一条吧。</p>
       </div>
 
       <div class="row gap6 wrap md-actions">
@@ -157,7 +156,7 @@ import Icon from '../ui/Icon.vue'
 import ProgressBar from '../ui/ProgressBar.vue'
 import { store } from '../../store.js'
 import { catColor, catLabel, MEDIA_STATUS_ORDER, statusLabel, statusMeta, progressInfo, ratingStars, wishLabel } from '../../mediaMeta.js'
-import { fmtDate } from '../../utils/date.js'
+import { fmtDate, fmtDateTime } from '../../utils/date.js'
 import { askConfirm, showToast } from '../../ui.js'
 
 const props = defineProps({
@@ -183,38 +182,33 @@ const dateRangeText = computed(() => {
 const newEp = ref(null)
 const newNote = ref('')
 const newAch = ref('')
-const reviewBuf = ref('')
-const memoBuf = ref('')
+const noteInput = ref('')
+const notes = computed(() => (item.value && Array.isArray(item.value.reviewNotes) ? item.value.reviewNotes : []))
+const sortedNotes = computed(() => [...notes.value].sort((a, b) => (b.at || 0) - (a.at || 0)))
+
+function addReviewNote() {
+  const text = noteInput.value.trim()
+  if (!text || !item.value) return
+  const next = [...notes.value, { id: `n${Date.now().toString(36)}`, at: Date.now(), text }]
+  store.updateMedia(item.value.id, { reviewNotes: next })
+  noteInput.value = ''
+}
+
+function removeReviewNote(id) {
+  if (!item.value) return
+  store.updateMedia(item.value.id, { reviewNotes: notes.value.filter((n) => n.id !== id) })
+}
+
 watch(
   () => [props.itemId, props.open],
   () => {
-    reviewBuf.value = item.value ? item.value.review || '' : ''
-    memoBuf.value = item.value ? item.value.memo || '' : ''
+    noteInput.value = ''
     newEp.value = null
     newNote.value = ''
     newAch.value = ''
   },
   { immediate: true }
 )
-
-let reviewTimer = null
-let memoTimer = null
-function saveReview() {
-  clearTimeout(reviewTimer)
-  reviewTimer = setTimeout(() => {
-    if (item.value) store.updateMedia(item.value.id, { review: reviewBuf.value })
-  }, 500)
-}
-function saveMemo() {
-  clearTimeout(memoTimer)
-  memoTimer = setTimeout(() => {
-    if (item.value) store.updateMedia(item.value.id, { memo: memoBuf.value })
-  }, 500)
-}
-onBeforeUnmount(() => {
-  clearTimeout(reviewTimer)
-  clearTimeout(memoTimer)
-})
 
 function bump(field, step) {
   if (!item.value) return
@@ -400,6 +394,27 @@ async function remove() {
 
 .quick-row {
   align-items: center;
+}
+
+.note-add {
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.note-date {
+  flex: none;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--accent-deep);
+}
+
+.note-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .note-list {
