@@ -39,57 +39,10 @@
         </div>
         <p v-if="prog.text" class="muted mini prog-text">{{ prog.text }}</p>
 
-        <div v-if="item.category === 'book'" class="row gap6 wrap quick-row">
-          <button type="button" class="btn btn-outline btn-sm" @click="bump('currentPage', 1)">+1 页</button>
-          <button type="button" class="btn btn-outline btn-sm" @click="bump('currentPage', 10)">+10 页</button>
-          <span class="muted mini">共 {{ item.totalPages || '未填' }} 页</span>
-        </div>
-
-        <div v-else-if="item.category === 'series' || item.category === 'anime'" class="row gap6 wrap quick-row">
-          <button type="button" class="btn btn-outline btn-sm" @click="bump('watchedEpisodes', 1)">+1 集</button>
-          <span class="muted mini">共 {{ item.totalEpisodes || '未填' }} 集</span>
-        </div>
-
-        <div v-else-if="item.category === 'game'" class="row gap6 wrap quick-row">
-          <button type="button" class="btn btn-outline btn-sm" @click="bumpHours(-0.5)">-0.5 小时</button>
-          <button type="button" class="btn btn-outline btn-sm" @click="bumpHours(0.5)">+0.5 小时</button>
-        </div>
       </div>
 
-      <!-- 剧集/动漫：单集随笔 -->
-      <div v-if="item.category === 'series' || item.category === 'anime'" class="block">
-        <h4 class="block-title">单集随笔（{{ (item.episodeNotes || []).length }}）</h4>
-        <div class="note-list">
-          <div v-for="(n, i) in item.episodeNotes || []" :key="i" class="note-row">
-            <span class="ep-tag">第 {{ n.ep }} 集</span>
-            <input
-              class="note-input"
-              :value="n.note"
-              placeholder="这一集的随笔…"
-              @change="updateNote(i, $event.target.value)"
-            />
-            <button type="button" class="mini del" title="删除" @click="removeNote(i)"><Icon name="x" :size="12" /></button>
-          </div>
-        </div>
-        <div class="row gap6 add-note">
-          <input v-model.number="newEp" type="number" min="1" class="ep-input" placeholder="集" />
-          <input v-model="newNote" class="note-input" placeholder="写下这一集的随笔…" @keyup.enter="addNote" />
-          <button type="button" class="btn btn-outline btn-sm" @click="addNote">添加</button>
-        </div>
-      </div>
-
-      <!-- 游戏：关卡 / 成就 -->
+      <!-- 游戏：成就 -->
       <template v-if="item.category === 'game'">
-        <div class="block">
-          <h4 class="block-title">关卡记录</h4>
-          <textarea
-            class="edit-area"
-            rows="3"
-            :value="item.levels"
-            placeholder="如：序章、第二关、Boss 战…（逗号或换行分隔）"
-            @change="store.updateMedia(item.id, { levels: $event.target.value })"
-          />
-        </div>
         <div class="block">
           <h4 class="block-title">成就（{{ (item.achievements || []).length }}）</h4>
           <div class="row gap6">
@@ -118,7 +71,7 @@
       </div>
 
       <div class="block">
-        <h4 class="block-title">观后感（{{ notes.length }} 条）</h4>
+        <h4 class="block-title">{{ noteTitle }}（{{ notes.length }} 条）</h4>
         <div class="row gap6 note-add">
           <input
             v-model="noteInput"
@@ -179,11 +132,11 @@ const dateRangeText = computed(() => {
 })
 
 // 就地编辑用的临时状态（需在 watch 之前声明）
-const newEp = ref(null)
-const newNote = ref('')
 const newAch = ref('')
 const noteInput = ref('')
 const notes = computed(() => (item.value && Array.isArray(item.value.reviewNotes) ? item.value.reviewNotes : []))
+// 游戏叫「游玩随笔」，其它品类叫「观后感」
+const noteTitle = computed(() => (item.value && item.value.category === 'game' ? '游玩随笔' : '观后感'))
 const sortedNotes = computed(() => [...notes.value].sort((a, b) => (b.at || 0) - (a.at || 0)))
 
 function addReviewNote() {
@@ -203,49 +156,10 @@ watch(
   () => [props.itemId, props.open],
   () => {
     noteInput.value = ''
-    newEp.value = null
-    newNote.value = ''
     newAch.value = ''
   },
   { immediate: true }
 )
-
-function bump(field, step) {
-  if (!item.value) return
-  const total = field === 'currentPage' ? Number(item.value.totalPages) || 0 : Number(item.value.totalEpisodes) || 0
-  let v = (Number(item.value[field]) || 0) + step
-  v = Math.max(0, v)
-  if (total) v = Math.min(total, v)
-  store.updateMedia(item.value.id, { [field]: v })
-}
-function bumpHours(delta) {
-  if (!item.value) return
-  const v = Math.max(0, Math.round(((Number(item.value.playHours) || 0) + delta) * 10) / 10)
-  store.updateMedia(item.value.id, { playHours: v })
-}
-
-// 单集随笔
-function addNote() {
-  if (!item.value) return
-  const ep = Number(newEp.value) || (item.value.episodeNotes || []).length + 1
-  const note = newNote.value.trim()
-  if (!note) return
-  const list = [...(item.value.episodeNotes || []), { ep, note }].sort((a, b) => a.ep - b.ep)
-  store.updateMedia(item.value.id, { episodeNotes: list })
-  newEp.value = null
-  newNote.value = ''
-}
-function updateNote(i, text) {
-  if (!item.value) return
-  const list = [...(item.value.episodeNotes || [])]
-  list[i] = { ...list[i], note: text }
-  store.updateMedia(item.value.id, { episodeNotes: list })
-}
-function removeNote(i) {
-  if (!item.value) return
-  const list = (item.value.episodeNotes || []).filter((_, idx) => idx !== i)
-  store.updateMedia(item.value.id, { episodeNotes: list })
-}
 
 // 成就
 function addAch() {
