@@ -360,3 +360,22 @@ describe('蓝图笔记：带日期的可累加条目', () => {
     expect(b.noteEntries[0].at).toBe(1690000000000)
   })
 })
+
+describe('蓝图维度统计条：紧凑不溢出', () => {
+  it('维度统计放在单行可滑动条里，条目紧凑（不换行）', async () => {
+    for (const dim of ['study', 'career', 'finance', 'family', 'health', 'hobby']) {
+      store.addBlueprint({ title: '蓝图' + dim, dimension: dim, status: 'doing' })
+    }
+    const w = mount(BlueprintsView)
+    await nextTick()
+    const bar = w.find('.stats')
+    expect(bar.exists()).toBe(true)
+    // 不再使用换行（wrap）类，改为单行横向滑动容器
+    expect(bar.classes()).not.toContain('wrap')
+    expect(bar.classes()).not.toContain('row')
+    // 每个维度条目都在，且数量与维度一致
+    const chips = w.findAll('.dim-stat')
+    expect(chips.length).toBeGreaterThanOrEqual(7) // 全部 + 6 维度(+未分组)
+    w.unmount()
+  })
+})
