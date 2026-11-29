@@ -30,14 +30,26 @@
       </div>
 
       <div class="block">
-        <h4 class="block-title">笔记区（想法 · 顾虑 · 感悟）</h4>
-        <textarea
-          v-model="notesBuf"
-          class="notes-ta"
-          rows="5"
-          placeholder="记录灵感、顾虑、阶段感悟…（自动保存）"
-          @input="saveNotes"
-        />
+        <h4 class="block-title">笔记区（{{ noteList.length }} 条 · 自动记录当天日期）</h4>
+        <div class="row gap6 note-add">
+          <input
+            v-model="noteInput"
+            class="notes-input"
+            placeholder="记一条今天的想法/顾虑/感悟，回车添加"
+            @keyup.enter="addNoteEntry"
+          />
+          <button type="button" class="btn btn-outline btn-sm" :disabled="!noteInput.trim()" @click="addNoteEntry">添加</button>
+        </div>
+        <div v-if="noteList.length" class="note-list">
+          <div v-for="n in sortedNotes" :key="n.id" class="note-row">
+            <span class="note-date">{{ fmtDateTime(n.at) }}</span>
+            <span class="note-text">{{ n.text }}</span>
+            <button type="button" class="mini del" title="删除这条" @click="removeNoteEntry(n.id)">
+              <Icon name="x" :size="12" />
+            </button>
+          </div>
+        </div>
+        <p v-else class="muted empty-line">还没有笔记，写下第一条吧。</p>
       </div>
 
       <div class="block">
@@ -82,7 +94,7 @@ import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { store } from '../../store.js'
 import { BLUEPRINT_STATUS, STATUS_ORDER, dimLabel, dimColor, goalStart, goalEnd } from '../../blueprintMeta.js'
-import { fmtDate } from '../../utils/date.js'
+import { fmtDate, fmtDateTime } from '../../utils/date.js'
 import { askConfirm, showToast } from '../../ui.js'
 import Drawer from '../ui/Drawer.vue'
 import Icon from '../ui/Icon.vue'
@@ -127,22 +139,30 @@ const relItems = computed(() => {
     .filter(Boolean)
 })
 
-const notesBuf = ref('')
+const noteInput = ref('')
+const noteList = computed(() => (bp.value && Array.isArray(bp.value.noteEntries) ? bp.value.noteEntries : []))
+const sortedNotes = computed(() => [...noteList.value].sort((a, b) => (b.at || 0) - (a.at || 0)))
+
+function addNoteEntry() {
+  const text = noteInput.value.trim()
+  if (!text || !bp.value) return
+  const next = [...noteList.value, { id: `n${Date.now().toString(36)}`, at: Date.now(), text }]
+  store.updateBlueprint(bp.value.id, { noteEntries: next })
+  noteInput.value = ''
+}
+
+function removeNoteEntry(id) {
+  if (!bp.value) return
+  store.updateBlueprint(bp.value.id, { noteEntries: noteList.value.filter((n) => n.id !== id) })
+}
+
 watch(
   () => [props.bpId, props.open],
   () => {
-    notesBuf.value = bp.value ? bp.value.notes || '' : ''
+    noteInput.value = ''
   },
   { immediate: true }
 )
-
-let notesTimer = null
-function saveNotes() {
-  clearTimeout(notesTimer)
-  notesTimer = setTimeout(() => {
-    if (bp.value) store.updateBlueprint(bp.value.id, { notes: notesBuf.value })
-  }, 600)
-}
 
 const linkOpen = ref(false)
 
@@ -274,6 +294,37 @@ async function remove() {
 .empty-line {
   margin: 0;
   font-size: 13px;
+}
+
+.note-add {
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.notes-input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  font-size: 13.5px;
+}
+
+.note-date {
+  flex: none;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--accent-deep);
+}
+
+.note-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .notes-ta {
