@@ -68,7 +68,7 @@ export const MAX_PINNED_CHECKINS = 3
 const REVIEW_PATCH_KEYS = ['type', 'periodDate', 'fields', 'goals']
 const TAG_PATCH_KEYS = ['name', 'color']
 const SETTINGS_KEYS = ['theme', 'mode', 'style', 'pomodoroFocusMin', 'pomodoroBreakMin', 'dailyFocusGoalMin', 'navOrder', 'homeOrder', 'showProjectsOnHome', 'showTodayTodosOnHome', 'homeProjectDisplay', 'showBlueprintsOnCalendar', 'blueprintDims', 'focusChain', 'soundOn', 'shop']
-const BLUEPRINT_PATCH_KEYS = ['title', 'goalDateTs', 'goalStartTs', 'goalEndTs', 'goalText', 'dimension', 'desc', 'status', 'notes', 'level']
+const BLUEPRINT_PATCH_KEYS = ['title', 'goalDateTs', 'goalStartTs', 'goalEndTs', 'goalText', 'dimension', 'desc', 'status', 'notes', 'noteEntries', 'level']
 const RELATION_PATCH_KEYS = ['name', 'gender', 'age', 'birthYear', 'birthMonth', 'birthDay', 'place', 'affinity', 'note']
 const GOAL_PATCH_KEYS = ['name', 'desc', 'done', 'year', 'scope', 'index', 'order']
 const FOOD_PATCH_KEYS = ['name', 'category', 'place', 'opened', 'storedAt', 'expireAt', 'imageUrl', 'note', 'status', 'consumedAt', 'discardedAt', 'percent']
@@ -114,6 +114,17 @@ export function normalizeData(raw) {
         markIndex: 0,
         reserveMin: fc.reserveMin || 10,
       }
+    }
+    // 未来蓝图：旧的笔记区（单段文本）迁移为「带日期的条目」
+    if (Array.isArray(out.blueprints)) {
+      out.blueprints = out.blueprints.map((b) => {
+        if (!b || typeof b !== 'object') return b
+        const entries = Array.isArray(b.noteEntries) ? b.noteEntries : []
+        if (!entries.length && b.notes && String(b.notes).trim()) {
+          return { ...b, noteEntries: [{ id: uid(), at: b.createdAt || Date.now(), text: String(b.notes) }] }
+        }
+        return Array.isArray(b.noteEntries) ? b : { ...b, noteEntries: entries }
+      })
     }
     // 书影音：旧的长篇观后感（单段文本）迁移为「带日期的条目」
     if (Array.isArray(out.mediaItems)) {
@@ -815,7 +826,7 @@ export function createStore({ dbImpl = db, now = () => Date.now() } = {}) {
     }
   }
 
-  function addBlueprint({ title, goalDateTs = null, goalStartTs = null, goalEndTs = null, goalText = '', dimension = '', desc = '', status = 'idea', notes = '', level = 'small' } = {}) {
+  function addBlueprint({ title, goalDateTs = null, goalStartTs = null, goalEndTs = null, goalText = '', dimension = '', desc = '', status = 'idea', notes = '', noteEntries = [], level = 'small' } = {}) {
     const b = {
       id: uid(),
       title,
@@ -827,6 +838,9 @@ export function createStore({ dbImpl = db, now = () => Date.now() } = {}) {
       desc: desc || '',
       status: status || 'idea',
       notes: notes || '',
+      noteEntries: Array.isArray(noteEntries)
+        ? noteEntries.map((n) => ({ id: n.id || uid(), at: n.at || now(), text: n.text || '' }))
+        : [],
       level: level || 'small',
       related: [],
       createdAt: now(),
@@ -840,6 +854,9 @@ export function createStore({ dbImpl = db, now = () => Date.now() } = {}) {
     const b = state.blueprints.find((x) => x.id === id)
     if (!b) return null
     patch(b, p, BLUEPRINT_PATCH_KEYS)
+    if ('noteEntries' in p && Array.isArray(p.noteEntries)) {
+      b.noteEntries = p.noteEntries.map((n) => ({ id: n.id || uid(), at: n.at || now(), text: n.text || '' }))
+    }
     scheduleSave()
     return b
   }
