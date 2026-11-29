@@ -127,15 +127,52 @@ describe('未来蓝图页面', () => {
     w.unmount()
   })
 
-  it('统计与筛选：维度计数、卡片渲染', async () => {
+  it('统计与筛选：默认只显示进行中，切到构想中/全部才出现其它状态', async () => {
     store.addBlueprint({ title: '读博', dimension: 'study', status: 'idea' })
     store.addBlueprint({ title: '副业', dimension: 'finance', status: 'doing' })
     const w = mount(BlueprintsView)
     await nextTick()
-    expect(w.text()).toContain('读博')
+    // 默认进行中：只看到副业
     expect(w.text()).toContain('副业')
+    expect(w.text()).not.toContain('读博')
     expect(w.text()).toContain('学习成长 1')
     expect(w.text()).toContain('财务 1')
+    // 点「构想中」才显示读博（前 2 个 seg 是视图切换）
+    await w.findAll('.seg-item')[3].trigger('click')
+    await nextTick()
+    expect(w.text()).toContain('读博')
+    expect(w.text()).not.toContain('副业')
+    // 全部
+    await w.findAll('.seg-item')[6].trigger('click')
+    await nextTick()
+    expect(w.text()).toContain('读博')
+    expect(w.text()).toContain('副业')
+    w.unmount()
+  })
+
+  it('默认定位「进行中」，其余状态（构想中/已搁置/已完成）点击后才显示', async () => {
+    store.addBlueprint({ title: '想法A', status: 'idea' })
+    store.addBlueprint({ title: '在做B', status: 'doing' })
+    store.addBlueprint({ title: '搁置C', status: 'paused' })
+    store.addBlueprint({ title: '完成D', status: 'done' })
+    const w = mount(BlueprintsView)
+    await nextTick()
+    expect(w.findAll('.bp-card')).toHaveLength(1)
+    expect(w.text()).toContain('在做B')
+    // 各状态按钮带数量
+    const labels = w.findAll('.seg-item').map((x) => x.text())
+    expect(labels.slice(2, 7)).toEqual(['进行中 1', '构想中 1', '已搁置 1', '已完成 1', '全部 4'])
+    // 逐个点击（前 2 个 seg 是卡片/时间轴切换）
+    await w.findAll('.seg-item')[3].trigger('click')
+    await nextTick()
+    expect(w.findAll('.bp-card')).toHaveLength(1)
+    expect(w.text()).toContain('想法A')
+    await w.findAll('.seg-item')[4].trigger('click')
+    await nextTick()
+    expect(w.text()).toContain('搁置C')
+    await w.findAll('.seg-item')[5].trigger('click')
+    await nextTick()
+    expect(w.text()).toContain('完成D')
     w.unmount()
   })
 })
