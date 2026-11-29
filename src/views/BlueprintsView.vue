@@ -13,7 +13,7 @@
         </div>
       </div>
 
-      <div v-if="blueprints.length" class="stats row gap6 wrap">
+      <div v-if="blueprints.length" class="stats">
         <button
           type="button"
           class="dim-stat"
@@ -241,18 +241,37 @@ async function removeDim(d) {
 
 .stats {
   display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+  overscroll-behavior-x: contain;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.stats::-webkit-scrollbar {
+  display: none;
 }
 
 .dim-stat {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 12px;
-  padding: 4px 11px;
+  gap: 4px;
+  flex: none;
+  max-width: 42vw;
+  font-size: 11px;
+  line-height: 1.2;
+  padding: 2px 8px;
   border-radius: 999px;
   border: 1px solid var(--line);
   background: var(--panel);
   color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .dim-stat.on {
