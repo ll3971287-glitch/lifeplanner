@@ -38,11 +38,8 @@
         </button>
       </div>
 
-      <div class="row gap8 filters">
-        <select v-model="statusFilter" class="select select-sm">
-          <option value="">全部状态</option>
-          <option v-for="k in statusOrder" :key="k" :value="k">{{ statusOf(k).label }}</option>
-        </select>
+      <div class="row gap8 filters wrap">
+        <SegControl :model-value="statusFilter" :options="statusOptions" @update:model-value="statusFilter = $event" />
         <span class="muted count-text">{{ filtered.length }} 个构想</span>
       </div>
     </div>
@@ -127,9 +124,21 @@ const viewOptions = [
 
 const view = ref('cards')
 const dimFilter = ref('')
-const statusFilter = ref('')
+// 默认只显示「进行中」，其他状态点击后才展示
+const statusFilter = ref('doing')
 const statusOf = (k) => BLUEPRINT_STATUS[k] || BLUEPRINT_STATUS.idea
 const statusOrder = STATUS_ORDER
+const statusOptions = computed(() => [
+  { label: `进行中 ${countByStatus('doing')}`, value: 'doing' },
+  { label: `构想中 ${countByStatus('idea')}`, value: 'idea' },
+  { label: `已搁置 ${countByStatus('paused')}`, value: 'paused' },
+  { label: `已完成 ${countByStatus('done')}`, value: 'done' },
+  { label: `全部 ${blueprints.value.length}`, value: '' },
+])
+
+function countByStatus(k) {
+  return blueprints.value.filter((b) => b.status === k).length
+}
 
 const blueprints = computed(() => [...store.state.blueprints].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)))
 const allDimsList = computed(() => [...BUILTIN_DIMS, ...(store.state.settings.blueprintDims || [])])
