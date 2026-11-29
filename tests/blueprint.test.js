@@ -2,11 +2,12 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { nextTick } from 'vue'
-import { store, defaultState } from '../src/store.js'
+import { store, defaultState, normalizeData } from '../src/store.js'
 import { calendarItems } from '../src/selectors.js'
 import { startOfDayTs, DAY_MS } from '../src/utils/date.js'
 import HomeView from '../src/views/HomeView.vue'
 import BlueprintsView from '../src/views/BlueprintsView.vue'
+import BlueprintDrawer from '../src/components/blueprint/BlueprintDrawer.vue'
 import BlueprintTimeline from '../src/components/blueprint/BlueprintTimeline.vue'
 import BlueprintFormModal from '../src/components/blueprint/BlueprintFormModal.vue'
 
@@ -307,5 +308,55 @@ describe('首页未来蓝图板块', () => {
     expect(document.body.textContent).toContain('愿景描述')
     expect(document.body.textContent).toContain('拆解为新项目')
     w.unmount()
+  })
+})
+
+describe('蓝图笔记：带日期的可累加条目', () => {
+  it('笔记条目可新增（自动带当天时间）与删除', async () => {
+    const b = store.addBlueprint({ title: '环游世界' })
+    expect(b.noteEntries).toEqual([])
+
+    const w = mount(BlueprintDrawer, { props: { open: true, bpId: b.id } })
+    await nextTick()
+    const panel = () => document.querySelector('.drawer-panel')
+    expect(panel().textContent).toContain('笔记区')
+
+    const input = panel().querySelector('.notes-input')
+    input.value = '先把年假攒起来'
+    input.dispatchEvent(new Event('input'))
+    await nextTick()
+    panel().querySelector('.note-add .btn').click()
+    await nextTick()
+
+    const saved = store.state.blueprints[0]
+    expect(saved.noteEntries).toHaveLength(1)
+    expect(saved.noteEntries[0].text).toBe('先把年假攒起来')
+    expect(startOfDayTs(saved.noteEntries[0].at)).toBe(startOfDayTs(Date.now()))
+    expect(panel().textContent).toContain('先把年假攒起来')
+
+    // 再追加第二条
+    input.value = '预算 3 万'
+    input.dispatchEvent(new Event('input'))
+    await nextTick()
+    panel().querySelector('.note-add .btn').click()
+    await nextTick()
+    expect(store.state.blueprints[0].noteEntries).toHaveLength(2)
+
+    // 删除一条
+    panel().querySelector('.note-row .mini.del').click()
+    await nextTick()
+    expect(store.state.blueprints[0].noteEntries).toHaveLength(1)
+    w.unmount()
+  })
+
+  it('旧笔记文本在加载时迁移为一条带日期的条目', () => {
+    const out = normalizeData({
+      todos: [],
+      blueprints: [{ id: 'b1', title: '旧蓝图', notes: '以前写的笔记', createdAt: 1690000000000 }],
+    })
+    const b = out.blueprints[0]
+    expect(b.noteEntries).toHaveLength(1)
+    expect(b.noteEntries[0].text).toBe('以前写的笔记')
+    expect(b.noteEntries[0].at).toBe(1690000000000)
   })
 })
