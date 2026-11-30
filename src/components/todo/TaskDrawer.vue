@@ -19,6 +19,14 @@
           <dt>所属项目</dt>
           <dd>{{ projectOf.name }}</dd>
         </div>
+        <div v-if="linkedProjects.length" class="meta-row">
+          <dt>关联项目</dt>
+          <dd class="row gap4 wrap">
+            <button v-for="p in linkedProjects" :key="p.id" type="button" class="bp-chip" @click="goProject(p.id)">
+              {{ p.name }}
+            </button>
+          </dd>
+        </div>
         <div v-if="timeText" class="meta-row">
           <dt>时间</dt>
           <dd>{{ timeText }}</dd>
@@ -136,6 +144,17 @@ const router = useRouter()
 
 const todo = computed(() => store.state.todos.find((t) => t.id === props.todoId) || null)
 const parentTodo = computed(() => (todo.value && todo.value.parentId ? store.state.todos.find((t) => t.id === todo.value.parentId) || null : null))
+const linkedProjects = computed(() =>
+  todo.value && Array.isArray(todo.value.projectLinks)
+    ? todo.value.projectLinks.map((id) => store.state.projects.find((p) => p.id === id)).filter(Boolean)
+    : []
+)
+
+function goProject(id) {
+  emit('close')
+  router.push(`/projects/${id}`)
+}
+
 const projectOf = computed(() => (todo.value && todo.value.projectId ? store.state.projects.find((p) => p.id === todo.value.projectId) || null : null))
 const children = computed(() => (todo.value ? todoChildren(store.state.todos, todo.value.id) : []))
 const stats = computed(() => (todo.value ? subtreeStats(store.state.todos, todo.value.id) : { done: 0 }))
