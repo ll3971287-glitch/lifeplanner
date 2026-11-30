@@ -60,7 +60,7 @@ export function defaultState() {
   }
 }
 
-const TODO_PATCH_KEYS = ['title', 'note', 'timeType', 'startAt', 'endAt', 'tagIds', 'parentId', 'recurrence', 'priority', 'projectId', 'estimatedHours', 'onHome', 'snoozeUntil', 'canceled', 'canceledAt', 'fleeting']
+const TODO_PATCH_KEYS = ['title', 'note', 'timeType', 'startAt', 'endAt', 'tagIds', 'parentId', 'recurrence', 'priority', 'projectId', 'estimatedHours', 'onHome', 'snoozeUntil', 'canceled', 'canceledAt', 'fleeting', 'projectLinks']
 const PROJECT_PATCH_KEYS = ['name', 'desc', 'totalWorkload', 'workloadUnit', 'deadline', 'tagIds', 'completed', 'completedAt', 'progressMode', 'category', 'onHome']
 const CHECKIN_PATCH_KEYS = ['name', 'unit', 'dailyTargetCount', 'fixedDurationMin', 'startDate', 'endDate', 'rule', 'countUnlimited', 'archived', 'archivedAt']
 // 最多可置顶的打卡数量
@@ -188,7 +188,7 @@ export function createStore({ dbImpl = db, now = () => Date.now() } = {}) {
   }
 
   // ---------- 待办 ----------
-  function addTodo({ title, note = '', timeType = 'none', startAt = null, endAt = null, tagIds = [], parentId = null, recurrence = null, priority = null, projectId = null, estimatedHours = 0, onHome = false, fleeting = false } = {}) {
+  function addTodo({ title, note = '', timeType = 'none', startAt = null, endAt = null, tagIds = [], parentId = null, recurrence = null, priority = null, projectId = null, estimatedHours = 0, onHome = false, fleeting = false, projectLinks = [] } = {}) {
     const todo = {
       id: uid(),
       title,
@@ -209,6 +209,7 @@ export function createStore({ dbImpl = db, now = () => Date.now() } = {}) {
       canceledAt: null,
       snoozeUntil: null,
       fleeting: !!fleeting,
+      projectLinks: Array.isArray(projectLinks) ? [...projectLinks] : [],
       order: state.todos.length,
       createdAt: now(),
     }
@@ -368,6 +369,7 @@ export function createStore({ dbImpl = db, now = () => Date.now() } = {}) {
       projectId: t.projectId || null,
       estimatedHours: t.estimatedHours || 0,
       onHome: !!t.onHome,
+      projectLinks: [...(t.projectLinks || [])],
     })
     scheduleSave()
     return copy
@@ -422,6 +424,12 @@ export function createStore({ dbImpl = db, now = () => Date.now() } = {}) {
     const ids = new Set()
     for (const r of projectRoots) for (const sid of subtreeIds(r.id)) ids.add(sid)
     state.todos = state.todos.filter((t) => !ids.has(t.id))
+    // 同步清理其它任务对该项目的「关联」
+    for (const t of state.todos) {
+      if (Array.isArray(t.projectLinks) && t.projectLinks.includes(id)) {
+        t.projectLinks = t.projectLinks.filter((x) => x !== id)
+      }
+    }
     scheduleSave()
   }
 
