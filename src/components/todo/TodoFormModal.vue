@@ -18,6 +18,23 @@
       </select>
     </div>
 
+    <div v-if="store.state.projects.length" class="field">
+      <span class="field-label">关联项目（可多选，不改变归属）</span>
+      <div class="row gap6 wrap link-chips">
+        <button
+          v-for="p in store.state.projects"
+          :key="'pl' + p.id"
+          type="button"
+          class="link-chip"
+          :class="{ on: form.projectLinks.includes(p.id) }"
+          @click="toggleProjectLink(p.id)"
+        >
+          {{ p.name }}
+        </button>
+      </div>
+      <p class="muted mini">关联只做引用展示，不会把任务移入项目；归属仍由上方「归属 / 所属项目」决定。</p>
+    </div>
+
     <div class="field">
       <span class="field-label">时间</span>
       <DateTimeFields v-model="form.time" />
@@ -98,6 +115,7 @@ function initForm() {
     title: props.todo ? props.todo.title : '',
     note: props.todo ? props.todo.note : '',
     parentChoice: props.defaultParentId ? 't:' + props.defaultParentId : 'none',
+    projectLinks: props.todo ? [...(props.todo.projectLinks || [])] : [],
     // 项目内的新任务默认继承项目标签
     tagIds: props.todo ? [...(props.todo.tagIds || [])] : [...((contextProject.value && contextProject.value.tagIds) || [])],
     recurrence: props.todo ? props.todo.recurrence : null,
@@ -146,6 +164,13 @@ const priOptions = [
 ]
 
 const stepUnit = computed(() => REC_UNIT[recurFreq.value] || '')
+
+function toggleProjectLink(id) {
+  const list = form.value.projectLinks
+  const i = list.indexOf(id)
+  if (i >= 0) list.splice(i, 1)
+  else list.push(id)
+}
 
 function clampStep() {
   recurStep.value = Math.max(1, Math.round(recurStep.value) || 1)
@@ -199,6 +224,7 @@ function save() {
     startAt: time.startAt,
     endAt: time.endAt,
     tagIds: form.value.tagIds,
+    projectLinks: [...form.value.projectLinks],
     priority: form.value.priority === 'none' ? null : form.value.priority,
     recurrence: time.timeType === 'none' || recurFreq.value === 'none' ? null : { freq: recurFreq.value, step: Math.max(1, recurStep.value || 1) },
   }
@@ -234,6 +260,30 @@ function save() {
 .step-input {
   width: 74px;
   padding: 5px 8px;
+}
+
+.link-chips {
+  gap: 6px;
+}
+
+.link-chip {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--muted);
+  max-width: 46vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.link-chip.on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent-deep);
 }
 
 .proj-fixed {
