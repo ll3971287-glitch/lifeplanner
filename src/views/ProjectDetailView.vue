@@ -136,6 +136,17 @@
       </div>
     </div>
 
+    <section v-if="linkedTasks.length" class="card linked-card">
+      <h3 class="sec-title">关联任务（{{ linkedTasks.length }}）</h3>
+      <div class="linked-list">
+        <button v-for="t in linkedTasks" :key="t.id" type="button" class="linked-row" @click="taskDrawerId = t.id">
+          <span class="linked-dot" :class="{ done: t.completed }" />
+          <span class="linked-name">{{ t.title }}</span>
+          <span v-if="t.completed" class="muted mini">已完成</span>
+        </button>
+      </div>
+    </section>
+
     <BaseModal :open="editOpen" :title="formProject ? '编辑项目' : '新建任务'" @close="editOpen = false">
       <template v-if="formProject">
         <ProjectFormModal :open="editOpen" :project="formProject" @close="editOpen = false" @saved="editOpen = false" />
@@ -228,6 +239,14 @@ const viewOptions = [
   { label: '网格', value: 'grid' },
   { label: '列表', value: 'list' },
 ]
+
+// 关联任务：别的任务把本项目设为「关联项目」
+const linkedTasks = computed(() => {
+  if (!project.value) return []
+  return store.state.todos.filter(
+    (t) => !t.canceled && t.projectId !== project.value.id && Array.isArray(t.projectLinks) && t.projectLinks.includes(project.value.id)
+  )
+})
 
 const filteredTasks = computed(() => {
   if (!project.value) return []
