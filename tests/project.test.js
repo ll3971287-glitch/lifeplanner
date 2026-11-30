@@ -533,3 +533,31 @@ describe('项目子任务默认继承项目标签', () => {
     w.unmount()
   })
 })
+
+describe('项目详情：关联任务与清理', () => {
+  async function mountDetail(projectId) {
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/projects/:id', component: { template: '<div/>' } }, { path: '/projects', component: { template: '<div/>' } }] })
+    await router.push(`/projects/${projectId}`)
+    await router.isReady()
+    return mount(ProjectDetailView, { global: { plugins: [router] } })
+  }
+
+  it('别的任务关联本项目后，在项目详情页可见并可打开；删除项目时清理引用', async () => {
+    const p = store.addProject({ name: '考研项目' })
+    const t = store.addTodo({ title: '任务关联到这里', projectLinks: [p.id] })
+
+    const w = await mountDetail(p.id)
+    await nextTick()
+    expect(w.text()).toContain('关联任务（1）')
+    expect(w.text()).toContain('任务关联到这里')
+    // 点击进入任务抽屉
+    await w.find('.linked-row').trigger('click')
+    await nextTick()
+    expect(document.body.querySelector('.drawer-panel').textContent).toContain('任务关联到这里')
+    w.unmount()
+
+    // 删除项目 → 任务上的关联被清理
+    store.deleteProject(p.id)
+    expect(store.state.todos.find((x) => x.id === t.id).projectLinks).toEqual([])
+  })
+})
