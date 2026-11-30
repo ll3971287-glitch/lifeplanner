@@ -19,25 +19,24 @@
     </div>
 
     <div v-if="store.state.projects.length" class="field">
-      <button type="button" class="link-toggle" @click="linkOpen = !linkOpen">
-        <span class="link-toggle-label">关联项目</span>
-        <span class="muted mini">{{ form.projectLinks.length ? `已选 ${form.projectLinks.length} 个` : '未关联 · 可多选' }}</span>
-        <Icon :name="linkOpen ? 'chevronDown' : 'chevronRight'" :size="14" class="link-arrow" />
-      </button>
-      <div v-if="linkOpen" class="link-body">
-        <div class="row gap6 wrap link-chips">
-          <button
-            v-for="p in store.state.projects"
-            :key="'pl' + p.id"
-            type="button"
-            class="link-chip"
-            :class="{ on: form.projectLinks.includes(p.id) }"
-            @click="toggleProjectLink(p.id)"
-          >
-            {{ p.name }}
-          </button>
-        </div>
-        <p class="muted mini link-tip">关联只做引用展示，不会把任务移入项目；归属仍由上方「归属 / 所属项目」决定。</p>
+      <span class="field-label">关联项目（可多选，只做引用，不改变归属）</span>
+      <select class="select" :value="''" @change="onLinkAdd($event)">
+        <option value="">＋ 选择一个项目建立关联</option>
+        <option
+          v-for="p in store.state.projects"
+          :key="'pl' + p.id"
+          :value="p.id"
+          :disabled="form.projectLinks.includes(p.id)"
+        >
+          项目：{{ p.name }}{{ form.projectLinks.includes(p.id) ? '（已关联）' : '' }}
+        </option>
+      </select>
+      <div v-if="linkedProjects.length" class="linked-line">
+        <span class="muted mini">已关联：</span>
+        <button v-for="p in linkedProjects" :key="p.id" type="button" class="linked-item" @click="removeProjectLink(p.id)">
+          {{ p.name }}
+          <Icon name="x" :size="11" />
+        </button>
       </div>
     </div>
 
@@ -137,8 +136,6 @@ function initForm() {
 
 const form = ref(initForm())
 const err = ref('')
-// 关联项目默认折叠，展开后才能选择
-const linkOpen = ref(false)
 
 // 表单里改选「所属项目」时，若还没选过标签，则默认带入该项目的标签
 watch(
@@ -174,11 +171,20 @@ const priOptions = [
 
 const stepUnit = computed(() => REC_UNIT[recurFreq.value] || '')
 
-function toggleProjectLink(id) {
-  const list = form.value.projectLinks
-  const i = list.indexOf(id)
-  if (i >= 0) list.splice(i, 1)
-  else list.push(id)
+// 关联项目：下拉选择即建立关联（可多选，逐条添加；点下方的条目可移除）
+const linkedProjects = computed(() =>
+  form.value.projectLinks.map((id) => store.state.projects.find((p) => p.id === id)).filter(Boolean)
+)
+
+function onLinkAdd(e) {
+  const id = e.target.value
+  if (!id) return
+  if (!form.value.projectLinks.includes(id)) form.value.projectLinks.push(id)
+  e.target.value = ''
+}
+
+function removeProjectLink(id) {
+  form.value.projectLinks = form.value.projectLinks.filter((x) => x !== id)
 }
 
 function clampStep() {
@@ -271,58 +277,29 @@ function save() {
   padding: 5px 8px;
 }
 
-.link-toggle {
+.linked-line {
   display: flex;
   align-items: center;
   gap: 6px;
-  width: 100%;
-  padding: 7px 10px;
-  border-radius: 10px;
-  border: 1px dashed var(--line);
-  background: var(--panel);
-  font-size: 13px;
-  text-align: left;
-}
-
-.link-toggle-label {
-  font-weight: 700;
-  color: var(--text);
-}
-
-.link-arrow {
-  margin-left: auto;
-  color: var(--text-dim);
-}
-
-.link-body {
+  flex-wrap: wrap;
   margin-top: 6px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
 }
 
-.link-chips {
-  gap: 6px;
-}
-
-.link-chip {
+.linked-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   font-size: 12px;
   font-weight: 600;
-  padding: 4px 10px;
+  padding: 3px 8px;
   border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--panel);
-  color: var(--muted);
+  color: var(--accent-deep);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
   max-width: 46vw;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.link-chip.on {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  color: var(--accent-deep);
 }
 
 .proj-fixed {
