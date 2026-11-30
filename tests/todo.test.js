@@ -1029,17 +1029,15 @@ describe('任务关联项目', () => {
     const w = mount(TodoFormModal)
     await nextTick()
     await w.find('input.input').setValue('背单词')
-    // 默认折叠：不展开时不展示项目列表
-    expect(w.findAll('.link-chip')).toHaveLength(0)
-    expect(w.find('.link-toggle').text()).toContain('未关联')
-    await w.find('.link-toggle').trigger('click')
+    // 「关联项目」是下拉选择（同「归属」样式），选中即建立关联
+    const linkSelect = w.findAll('select').find((el) => el.text().includes('建立关联'))
+    expect(linkSelect).toBeTruthy()
+    await linkSelect.setValue(p1.id)
+    await linkSelect.setValue(p2.id)
     await nextTick()
-    // 展开后点两个关联项目
-    const chips = w.findAll('.link-chip')
-    expect(chips.length).toBe(2)
-    await chips[0].trigger('click')
-    await chips[1].trigger('click')
-    await nextTick()
+    // 已关联的显示在一行里
+    expect(w.find('.linked-line').text()).toContain('考研项目')
+    expect(w.find('.linked-line').text()).toContain('健身项目')
     await w.find('.btn-primary').trigger('click')
     const t = store.state.todos.find((x) => x.title === '背单词')
     expect(t.projectLinks.sort()).toEqual([p1.id, p2.id].sort())
@@ -1053,13 +1051,13 @@ describe('任务关联项目', () => {
     const t = store.addTodo({ title: '已关联任务', projectLinks: [p1.id] })
     const w = mount(TodoFormModal, { props: { todo: store.state.todos.find((x) => x.id === t.id) } })
     await nextTick()
-    // 折叠时显示已选数量，展开后能取消
-    expect(w.find('.link-toggle').text()).toContain('已选 1 个')
-    await w.find('.link-toggle').trigger('click')
-    await nextTick()
-    const chip = w.findAll('.link-chip').find((c) => c.text().includes('项目甲'))
-    expect(chip.classes()).toContain('on')
-    await chip.trigger('click')
+    // 已关联的在下方一行显示，点它可移除
+    const item = w.findAll('.linked-item').find((c) => c.text().includes('项目甲'))
+    expect(item).toBeTruthy()
+    // 下拉里该项目的选项被禁用（避免重复关联）
+    const opt = [...w.findAll('option')].find((o) => o.text().includes('项目甲'))
+    expect(opt.attributes('disabled')).toBeDefined()
+    await item.trigger('click')
     await w.find('.btn-primary').trigger('click')
     expect(store.state.todos.find((x) => x.id === t.id).projectLinks).toEqual([])
     w.unmount()
