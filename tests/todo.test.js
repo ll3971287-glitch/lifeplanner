@@ -1021,3 +1021,38 @@ describe('逾期列表行内补完成', () => {
     w.unmount()
   })
 })
+
+describe('任务关联项目', () => {
+  it('新建任务时可关联任意（多个）项目，不改变归属', async () => {
+    const p1 = store.addProject({ name: '考研项目' })
+    const p2 = store.addProject({ name: '健身项目' })
+    const w = mount(TodoFormModal)
+    await nextTick()
+    await w.find('input.input').setValue('背单词')
+    // 点两个关联项目
+    const chips = w.findAll('.link-chip')
+    expect(chips.length).toBe(2)
+    await chips[0].trigger('click')
+    await chips[1].trigger('click')
+    await nextTick()
+    await w.find('.btn-primary').trigger('click')
+    const t = store.state.todos.find((x) => x.title === '背单词')
+    expect(t.projectLinks.sort()).toEqual([p1.id, p2.id].sort())
+    // 归属没变（仍是主任务）
+    expect(t.projectId).toBeFalsy()
+    w.unmount()
+  })
+
+  it('编辑任务时回显并可取消关联', async () => {
+    const p1 = store.addProject({ name: '项目甲' })
+    const t = store.addTodo({ title: '已关联任务', projectLinks: [p1.id] })
+    const w = mount(TodoFormModal, { props: { todo: store.state.todos.find((x) => x.id === t.id) } })
+    await nextTick()
+    const chip = w.findAll('.link-chip').find((c) => c.text().includes('项目甲'))
+    expect(chip.classes()).toContain('on')
+    await chip.trigger('click')
+    await w.find('.btn-primary').trigger('click')
+    expect(store.state.todos.find((x) => x.id === t.id).projectLinks).toEqual([])
+    w.unmount()
+  })
+})
