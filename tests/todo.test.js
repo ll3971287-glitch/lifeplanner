@@ -1029,7 +1029,12 @@ describe('任务关联项目', () => {
     const w = mount(TodoFormModal)
     await nextTick()
     await w.find('input.input').setValue('背单词')
-    // 点两个关联项目
+    // 默认折叠：不展开时不展示项目列表
+    expect(w.findAll('.link-chip')).toHaveLength(0)
+    expect(w.find('.link-toggle').text()).toContain('未关联')
+    await w.find('.link-toggle').trigger('click')
+    await nextTick()
+    // 展开后点两个关联项目
     const chips = w.findAll('.link-chip')
     expect(chips.length).toBe(2)
     await chips[0].trigger('click')
@@ -1047,6 +1052,10 @@ describe('任务关联项目', () => {
     const p1 = store.addProject({ name: '项目甲' })
     const t = store.addTodo({ title: '已关联任务', projectLinks: [p1.id] })
     const w = mount(TodoFormModal, { props: { todo: store.state.todos.find((x) => x.id === t.id) } })
+    await nextTick()
+    // 折叠时显示已选数量，展开后能取消
+    expect(w.find('.link-toggle').text()).toContain('已选 1 个')
+    await w.find('.link-toggle').trigger('click')
     await nextTick()
     const chip = w.findAll('.link-chip').find((c) => c.text().includes('项目甲'))
     expect(chip.classes()).toContain('on')
