@@ -19,20 +19,26 @@
     </div>
 
     <div v-if="store.state.projects.length" class="field">
-      <span class="field-label">关联项目（可多选，不改变归属）</span>
-      <div class="row gap6 wrap link-chips">
-        <button
-          v-for="p in store.state.projects"
-          :key="'pl' + p.id"
-          type="button"
-          class="link-chip"
-          :class="{ on: form.projectLinks.includes(p.id) }"
-          @click="toggleProjectLink(p.id)"
-        >
-          {{ p.name }}
-        </button>
+      <button type="button" class="link-toggle" @click="linkOpen = !linkOpen">
+        <span class="link-toggle-label">关联项目</span>
+        <span class="muted mini">{{ form.projectLinks.length ? `已选 ${form.projectLinks.length} 个` : '未关联 · 可多选' }}</span>
+        <Icon :name="linkOpen ? 'chevronDown' : 'chevronRight'" :size="14" class="link-arrow" />
+      </button>
+      <div v-if="linkOpen" class="link-body">
+        <div class="row gap6 wrap link-chips">
+          <button
+            v-for="p in store.state.projects"
+            :key="'pl' + p.id"
+            type="button"
+            class="link-chip"
+            :class="{ on: form.projectLinks.includes(p.id) }"
+            @click="toggleProjectLink(p.id)"
+          >
+            {{ p.name }}
+          </button>
+        </div>
+        <p class="muted mini link-tip">关联只做引用展示，不会把任务移入项目；归属仍由上方「归属 / 所属项目」决定。</p>
       </div>
-      <p class="muted mini">关联只做引用展示，不会把任务移入项目；归属仍由上方「归属 / 所属项目」决定。</p>
     </div>
 
     <div class="field">
@@ -84,6 +90,7 @@ import { todoChildren, todoRoots, subtreeIds } from '../../selectors.js'
 import DateTimeFields from '../form/DateTimeFields.vue'
 import TagPicker from '../form/TagPicker.vue'
 import SegControl from '../ui/SegControl.vue'
+import Icon from '../ui/Icon.vue'
 import { showToast } from '../../ui.js'
 
 const props = defineProps({
@@ -130,6 +137,8 @@ function initForm() {
 
 const form = ref(initForm())
 const err = ref('')
+// 关联项目默认折叠，展开后才能选择
+const linkOpen = ref(false)
 
 // 表单里改选「所属项目」时，若还没选过标签，则默认带入该项目的标签
 watch(
@@ -260,6 +269,36 @@ function save() {
 .step-input {
   width: 74px;
   padding: 5px 8px;
+}
+
+.link-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px dashed var(--line);
+  background: var(--panel);
+  font-size: 13px;
+  text-align: left;
+}
+
+.link-toggle-label {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.link-arrow {
+  margin-left: auto;
+  color: var(--text-dim);
+}
+
+.link-body {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .link-chips {
