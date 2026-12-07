@@ -45,11 +45,12 @@ describe('生日计算', () => {
   })
 
   it('ageOf：未过生日减一岁', () => {
-    const now = new Date()
-    const nextMonth = { m: now.getMonth() + 2 <= 12 ? now.getMonth() + 2 : 1 }
+    // 用固定时间，避免真实日期（如 12 月没有"下个月"）导致误判
+    const nowTs = new Date(2026, 5, 15).getTime() // 2026-06-15
     const year = 2000
-    expect(ageOf(year, now.getMonth() + 1, now.getDate())).toBe(now.getFullYear() - year)
-    expect(ageOf(year, nextMonth.m, 1)).toBe(now.getFullYear() - year - 1)
+    expect(ageOf(year, 6, 15, nowTs)).toBe(2026 - year) // 生日当天
+    expect(ageOf(year, 7, 1, nowTs)).toBe(2026 - year - 1) // 生日还没到
+    expect(ageOf(year, 1, 1, nowTs)).toBe(2026 - year) // 生日已过
     expect(ageOf(null)).toBeNull()
   })
 
