@@ -120,6 +120,19 @@
         <button type="button" class="picker-item" @click="pickNone">
           <span class="picker-name">自由专注（不绑定任务）</span>
         </button>
+        <template v-if="store.state.timeItems.length">
+          <p class="picker-group muted mini">时间事项</p>
+          <button
+            v-for="it in store.state.timeItems"
+            :key="'time' + it.id"
+            type="button"
+            class="picker-item"
+            @click="pickTime(it.id)"
+          >
+            <span class="picker-name">{{ it.icon }} {{ it.name }}</span>
+            <span class="muted mini">{{ freqLabel(it.freq) }}</span>
+          </button>
+        </template>
         <template v-for="t in store.state.todos" :key="t.id">
           <button v-if="!t.completed && !t.fleeting" type="button" class="picker-item" @click="pick('todo', t.id)">
             <span class="picker-name">{{ t.title }}</span>
@@ -150,6 +163,7 @@ import { todayFocusStats, sessionsOnDay, projectSubTasks } from '../selectors.js
 import { fmtDurationMin, fmtTime, startOfDayTs } from '../utils/date.js'
 import { shortDate } from '../format.js'
 import { shopRate } from '../rewardMeta.js'
+import { freqLabel } from '../timeMeta.js'
 import { showToast } from '../ui.js'
 import FocusTimer from '../components/focus/FocusTimer.vue'
 import FocusChainCard from '../components/focus/FocusChainCard.vue'
@@ -214,6 +228,10 @@ function modeLabel(mode) {
 
 const targetDesc = computed(() => {
   const f = store.focusState
+  if (f.timeItemId) {
+    const it = store.state.timeItems.find((x) => x.id === f.timeItemId)
+    if (it) return `计入时间：${it.icon} ${it.name}`
+  }
   if (f.targetType === 'checkin') {
     const c = store.state.checkins.find((x) => x.id === f.targetId)
     return c ? `${c.name}（打卡）` : ''
@@ -241,6 +259,10 @@ const goalPct = computed(() => {
 })
 
 function targetNameOf(s) {
+  if (s.timeItemId) {
+    const it = store.state.timeItems.find((x) => x.id === s.timeItemId)
+    return it ? `计入时间：${it.name}` : '已删除时间事项'
+  }
   if (s.targetType === 'checkin') {
     const c = store.state.checkins.find((x) => x.id === s.targetId)
     return c ? `${c.name}（打卡）` : '已删除打卡'
@@ -268,8 +290,15 @@ function startFromChain() {
   store.startFocusRun({ mode: store.focusState.mode })
 }
 
+function pickTime(id) {
+  store.setFocusTarget('none', null)
+  store.setFocusTimeItem(id)
+  pickerOpen.value = false
+}
+
 function pickNone() {
   store.setFocusTarget('none', null)
+  store.setFocusTimeItem(null)
   pickerOpen.value = false
 }
 </script>
@@ -468,6 +497,11 @@ function pickNone() {
 .empty-tip {
   text-align: center;
   padding: 8px 0;
+}
+
+.picker-group {
+  margin: 8px 0 2px;
+  padding-left: 4px;
 }
 
 .picker-list {
