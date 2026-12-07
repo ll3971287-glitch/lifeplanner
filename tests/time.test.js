@@ -177,20 +177,37 @@ describe('时间板块：页面与图表', () => {
     w.unmount()
   })
 
-  it('条状图与饼状图可切换渲染', async () => {
+  it('默认进入即定位到饼状图 + 1 天；可切换条状图', async () => {
     const a = addItem({ name: '学习', minMin: 0, maxMin: 0 })
     store.addTimeLog({ itemId: a.id, minutes: 60 })
     const w = mount(TimeView)
     await nextTick()
-    expect(w.findComponent(TimeBarChart).exists()).toBe(true)
-    expect(w.findAll('.bar').length).toBeGreaterThan(0)
-
-    // 切到饼图
-    const chartSegs = w.findAll('.seg-item').slice(0, 2)
-    await chartSegs[1].trigger('click')
-    await nextTick()
+    // 默认饼图
     expect(w.findComponent(TimePieChart).exists()).toBe(true)
     expect(w.findAll('.slice').length).toBe(1)
+    // 默认 1 天
+    const labels = w.findAll('.seg-item').map((x) => x.text())
+    expect(labels).toContain('1 天')
+    expect(w.findComponent(TimePieChart).props('days')).toBe(1)
+
+    // 切到条状图
+    const chartSegs = w.findAll('.seg-item').slice(0, 2)
+    await chartSegs[0].trigger('click')
+    await nextTick()
+    expect(w.findComponent(TimeBarChart).exists()).toBe(true)
+    expect(w.findAll('.bar').length).toBeGreaterThan(0)
+    w.unmount()
+  })
+
+  it('每个事项区块用各自颜色区分', async () => {
+    addItem({ name: '健身', color: '#22C55E' })
+    addItem({ name: '学习', color: '#0EA5E9' })
+    const w = mount(TimeView)
+    await nextTick()
+    const rows = w.findAll('.t-item')
+    expect(rows).toHaveLength(2)
+    expect(rows[0].attributes('style')).toContain('rgb(34, 197, 94)')
+    expect(rows[1].attributes('style')).toContain('rgb(14, 165, 233)')
     w.unmount()
   })
 
