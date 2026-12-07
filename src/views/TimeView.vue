@@ -41,7 +41,7 @@
       </div>
 
       <div v-if="items.length" class="item-list">
-        <div v-for="it in items" :key="it.id" class="t-item">
+        <div v-for="it in items" :key="it.id" class="t-item" :style="itemStyle(it)">
           <div class="t-main" @click="openEdit(it)">
             <span class="t-icon" :style="{ background: it.color + '22', color: it.color }">{{ it.icon }}</span>
             <div class="t-info">
@@ -93,13 +93,15 @@ import { timeDayTotals, timeRangeSeries, timeRangeShare, timeItemStats } from '.
 import { freqLabel, fmtMinutes } from '../timeMeta.js'
 import { showToast } from '../ui.js'
 
-const chart = ref('bar')
-const days = ref(7)
+// 进入即定位到「饼状图 + 1 天」
+const chart = ref('pie')
+const days = ref(1)
 const chartOptions = [
   { label: '条状图', value: 'bar' },
   { label: '饼状图', value: 'pie' },
 ]
 const dayOptions = [
+  { label: '1 天', value: 1 },
   { label: '7 天', value: 7 },
   { label: '14 天', value: 14 },
   { label: '30 天', value: 30 },
@@ -114,6 +116,14 @@ const statsList = computed(() => items.value.map((it) => timeItemStats(store.sta
 const okCount = computed(() => statsList.value.filter((s) => s.state === 'ok').length)
 const needsCount = computed(() => statsList.value.filter((s) => s.state === 'low').length)
 const overCount = computed(() => statsList.value.filter((s) => s.state === 'over').length)
+
+// 每个事项的区块用各自的颜色区分
+function itemStyle(it) {
+  return {
+    background: `${it.color}14`,
+    borderLeft: `3px solid ${it.color}`,
+  }
+}
 
 function stat(it) {
   return timeItemStats(store.state, it, Date.now())
@@ -243,6 +253,7 @@ function openLog(itemId = '') {
   gap: 8px;
   padding: 10px;
   border-radius: 12px;
+  border-left: 3px solid var(--line);
   background: color-mix(in srgb, var(--line) 26%, transparent);
 }
 
