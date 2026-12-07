@@ -45,7 +45,15 @@
             <div class="t-info">
               <div class="row gap6 t-title-line">
                 <span class="t-name">{{ it.name }}</span>
-                <span v-if="it.entertainment" class="t-ent">娱乐</span>
+                <button
+                  type="button"
+                  class="t-ent"
+                  :class="{ on: it.entertainment }"
+                  :title="it.entertainment ? '取消娱乐标记' : '标记为娱乐事项（超时会警示）'"
+                  @click.stop="toggleEnt(it)"
+                >
+                  娱乐
+                </button>
                 <span class="t-freq muted mini">{{ freqLabel(it.freq) }}</span>
               </div>
               <div class="row gap6 t-meta">
@@ -133,6 +141,12 @@ function stat(it) {
 const stepMin = ref(15)
 function clampStep() {
   stepMin.value = Math.max(1, Math.round(Number(stepMin.value) || 1))
+}
+
+// 一键切换「娱乐事项」标记（超时会警示）
+function toggleEnt(it) {
+  store.updateTimeItem(it.id, { entertainment: !it.entertainment })
+  showToast(it.entertainment ? '已取消娱乐标记' : '已标记为娱乐事项')
 }
 
 function quick(it, delta) {
@@ -346,11 +360,18 @@ function openLog(itemId = '') {
 .t-ent {
   font-size: 10px;
   font-weight: 800;
-  padding: 0 6px;
+  padding: 1px 7px;
   border-radius: 999px;
-  color: var(--warn);
-  background: color-mix(in srgb, var(--warn) 16%, transparent);
+  border: 1px dashed var(--line);
+  background: transparent;
+  color: var(--text-dim);
   flex: none;
+}
+
+.t-ent.on {
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+  color: var(--warn);
 }
 
 .t-gap.ok {
