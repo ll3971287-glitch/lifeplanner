@@ -7,6 +7,7 @@ import {
   timeItemStats,
   timeRangeSeries,
   timeRangeShare,
+  timeRangePlan,
 } from '../src/selectors.js'
 import { fmtMinutes, allowedOnDay } from '../src/timeMeta.js'
 import TimeView from '../src/views/TimeView.vue'
@@ -182,9 +183,9 @@ describe('时间板块：页面与图表', () => {
     store.addTimeLog({ itemId: a.id, minutes: 60 })
     const w = mount(TimeView)
     await nextTick()
-    // 默认饼图
+    // 默认饼图（目标板块 + 已完成实色两层）
     expect(w.findComponent(TimePieChart).exists()).toBe(true)
-    expect(w.findAll('.slice').length).toBe(1)
+    expect(w.findAll('.slice-base').length).toBe(1)
     // 默认 1 天
     const labels = w.findAll('.seg-item').map((x) => x.text())
     expect(labels).toContain('1 天')
@@ -257,5 +258,56 @@ describe('时间板块：持久化', () => {
     expect(missing).toEqual([])
     expect(store.state.timeItems).toHaveLength(1)
     expect(store.state.timeLogs).toHaveLength(1)
+  })
+})
+
+describe('时间板块：饼图按目标分块', () => {
+  it('设定 60 分钟目标：板块按目标占比，已完成部分实色、未完成部分淡色', async () => {
+    const it = addItem({ name: '学习', color: '#0EA5E9', minMin: 60, maxMin: 0 })
+    store.addTimeLog({ itemId: it.id, minutes: 30 })
+
+    const w = mount(TimeView)
+    await nextTick()
+    const pie = w.findComponent(TimePieChart)
+    expect(pie.exists()).toBe(true)
+    // 目标块 + 已完成实色块
+    expect(pie.findAll('.slice-base')).toHaveLength(1)
+    expect(pie.findAll('.slice-fill')).toHaveLength(1)
+    // 图例：目标 1 小时、完成 30 分钟、完成度 50%
+    const legend = pie.find('.share-list').text()
+    expect(legend).toContain('目标 1 小时')
+    expect(legend).toContain('30 分钟')
+    expect(legend).toContain('50%')
+    w.unmount()
+  })
+
+  it('timeRangePlan：多天按「要求天数×最低时长」计算目标，隔天只算一半', () => {
+    const daily = addItem({ name: '每天学', minMin: 60, maxMin: 0 })
+    const alt = addItem({ name: '隔天钢琴', minMin: 30, famax: 0, maxMin: 0, freq: 'alternate' })
+    const d = today0()
+    store.addTimeLog({ itemId: daily.id, minutes: 120, at: d + 9 * 3600000 })
+
+    const plan = timeRangePlan(store.state, 7, d + 12 * 3600000)
+    const today = plan.find((x) => x.item.id === daily.id)
+    expect(today.targetMin).toBe(60 * 7)
+    expect(today.actualMin).toBe(120)
+    expect(today.ratio).toBeLessThan(1)
+
+    const altPlan = plan.find((x) => x.item.id === alt.id)
+    // 7 天内隔天要求 4 天（含今天）
+    expect(altPlan.targetMin).toBe(30 * 4)
+    expect(altPlan.actualMin).toBe(0)
+    expect(altPlan.ratio).toBe(0)
+  })
+
+  it('没有目标的事项按实际时长占一块（整块实色）', async () => {
+    const it = addItem({ name: '随手记', minMin: 0, maxMin: 0 })
+    store.addTimeLog({ itemId: it.id, minutes: 45 })
+    const w = mount(TimeView)
+    await nextTick()
+    const pie = w.findComponent(TimePieChart)
+    expect(pie.findAll('.slice-base')).toHaveLength(1)
+    expect(pie.find('.share-list').text()).toContain('无目标')
+    w.unmount()
   })
 })
