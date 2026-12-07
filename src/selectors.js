@@ -847,6 +847,35 @@ export function timeRangeSeries(state, days = 7, nowTs = Date.now()) {
   return out
 }
 
+// 最近 days 天的「目标 vs 实际」：按设定目标分块（无目标的事项按实际时长）
+// [{ item, targetMin, actualMin, ratio }]  ratio 为完成比例（0~1）
+export function timeRangePlan(state, days = 1, nowTs = Date.now()) {
+  const series = timeRangeSeries(state, days, nowTs)
+  const actual = {}
+  for (const d of series) {
+    for (const [id, m] of Object.entries(d.byItem)) actual[id] = (actual[id] || 0) + m
+  }
+  const out = []
+  for (const item of state.timeItems || []) {
+    const actualMin = actual[item.id] || 0
+    // 周期内「要求的日子」天数（隔一天只算一半）
+    let needDays = 0
+    for (const d of series) {
+      if (allowedOnDay(item, d.day)) needDays += 1
+    }
+    const targetMin = item.minMin > 0 ? item.minMin * needDays : 0
+    if (!targetMin && !actualMin) continue
+    out.push({
+      item,
+      targetMin,
+      actualMin,
+      ratio: targetMin ? Math.min(1, actualMin / targetMin) : 1,
+    })
+  }
+  // 有目标的排前面（按目标大小），再按实际
+  return out.sort((a, b) => (b.targetMin || b.actualMin) - (a.targetMin || a.actualMin))
+}
+
 // 最近 days 天各事项占比：[{ item, minutes, pct }]，按分钟倒序
 export function timeRangeShare(state, days = 7, nowTs = Date.now()) {
   const series = timeRangeSeries(state, days, nowTs)
