@@ -1,0 +1,357 @@
+<template>
+  <div class="time-view">
+    <!-- 今日总览 -->
+    <section class="card ov-card">
+      <div class="row-between ov-head">
+        <div class="row gap8">
+          <span class="ov-icon"><Icon name="timer" :size="18" /></span>
+          <div class="ov-num-box">
+            <span class="ov-num">{{ fmtMinutes(today.totalMin) }}</span>
+            <span class="muted mini">今天累计</span>
+          </div>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" @click="openLog()">
+          <Icon name="plus" :size="14" /> 记录时间
+        </button>
+      </div>
+      <p class="muted mini ov-sub">
+        {{ items.length }} 个事项 · 今日达标 {{ okCount }} 项
+        <template v-if="needsCount"> · 未达标 {{ needsCount }} 项</template>
+        <template v-if="overCount"> · 超出 {{ overCount }} 项</template>
+      </p>
+    </section>
+
+    <!-- 图表 -->
+    <section class="card chart-card">
+      <div class="row-between gap8 wrap">
+        <SegControl :model-value="chart" :options="chartOptions" @update:model-value="chart = $event" />
+        <SegControl :model-value="days" :options="dayOptions" @update:model-value="days = $event" />
+      </div>
+      <TimeBarChart v-if="chart === 'bar'" :series="series" :items="items" />
+      <TimePieChart v-else :share="share" :days="days" />
+    </section>
+
+    <!-- 事项列表 -->
+    <section class="card list-card">
+      <div class="row-between list-head">
+        <h3 class="sec-title">时间事项（{{ items.length }}）</h3>
+        <button type="button" class="btn btn-outline btn-sm" @click="openCreate">
+          <Icon name="plus" :size="13" /> 新增事项
+        </button>
+      </div>
+
+      <div v-if="items.length" class="item-list">
+        <div v-for="it in items" :key="it.id" class="t-item">
+          <div class="t-main" @click="openEdit(it)">
+            <span class="t-icon" :style="{ background: it.color + '22', color: it.color }">{{ it.icon }}</span>
+            <div class="t-info">
+              <div class="row gap6 t-title-line">
+                <span class="t-name">{{ it.name }}</span>
+                <span class="t-freq muted mini">{{ freqLabel(it.freq) }}</span>
+              </div>
+              <div class="row gap6 t-meta">
+                <span class="t-min" :class="stat(it).state">{{ fmtMinutes(stat(it).min) }}</span>
+                <span v-if="stat(it).state === 'low'" class="t-gap warn">还差 {{ fmtMinutes(stat(it).gapLow) }}</span>
+                <span v-else-if="stat(it).state === 'over'" class="t-gap over">超出 {{ fmtMinutes(stat(it).gapOver) }}</span>
+                <span v-else-if="stat(it).state === 'rest'" class="t-gap muted">今天休息</span>
+                <span v-else class="t-gap ok">达标</span>
+                <span v-if="rangeOf(it)" class="muted mini">要求 {{ rangeOf(it) }}</span>
+              </div>
+            </div>
+          </div>
+          <div class="t-acts">
+            <button type="button" class="q-btn" title="减少 15 分钟" @click="quick(it, -15)">−15</button>
+            <button type="button" class="q-btn" title="增加 15 分钟" @click="quick(it, 15)">+15</button>
+            <button type="button" class="q-btn" title="增加 30 分钟" @click="quick(it, 30)">+30</button>
+            <button type="button" class="q-btn" title="增加 60 分钟" @click="quick(it, 60)">+60</button>
+          </div>
+        </div>
+      </div>
+      <EmptyState v-else icon="timer" text="还没有时间事项" hint="先加入健身、学习、弹钢琴等事项，再开始记录时间">
+        <button type="button" class="btn btn-primary" style="margin-top: 14px" @click="openCreate">
+          <Icon name="plus" :size="15" /> 新增第一个事项
+        </button>
+      </EmptyState>
+    </section>
+
+    <TimeItemFormModal :open="itemFormOpen" :item="editingItem" @close="closeItemForm" />
+    <TimeLogModal :open="logOpen" :default-item-id="logItemId" @close="logOpen = false" />
+  </div>
+</template>
+
+<script setup>
+import { computed, ref } from 'vue'
+import Icon from '../components/ui/Icon.vue'
+import SegControl from '../components/ui/SegControl.vue'
+import EmptyState from '../components/ui/EmptyState.vue'
+import TimeBarChart from '../components/time/TimeBarChart.vue'
+import TimePieChart from '../components/time/TimePieChart.vue'
+import TimeItemFormModal from '../components/time/TimeItemFormModal.vue'
+import TimeLogModal from '../components/time/TimeLogModal.vue'
+import { store } from '../store.js'
+import { timeDayTotals, timeRangeSeries, timeRangeShare, timeItemStats } from '../selectors.js'
+import { freqLabel, fmtMinutes } from '../timeMeta.js'
+import { showToast } from '../ui.js'
+
+const chart = ref('bar')
+const days = ref(7)
+const chartOptions = [
+  { label: '条状图', value: 'bar' },
+  { label: '饼状图', value: 'pie' },
+]
+const dayOptions = [
+  { label: '7 天', value: 7 },
+  { label: '14 天', value: 14 },
+  { label: '30 天', value: 30 },
+]
+
+const items = computed(() => [...(store.state.timeItems || [])].sort((a, b) => (a.order || 0) - (b.order || 0)))
+const today = computed(() => timeDayTotals(store.state, Date.now()))
+const series = computed(() => timeRangeSeries(store.state, days.value, Date.now()))
+const share = computed(() => timeRangeShare(store.state, days.value, Date.now()))
+
+const statsList = computed(() => items.value.map((it) => timeItemStats(store.state, it, Date.now())))
+const okCount = computed(() => statsList.value.filter((s) => s.state === 'ok').length)
+const needsCount = computed(() => statsList.value.filter((s) => s.state === 'low').length)
+const overCount = computed(() => statsList.value.filter((s) => s.state === 'over').length)
+
+function stat(it) {
+  return timeItemStats(store.state, it, Date.now())
+}
+
+function rangeOf(it) {
+  const low = it.minMin || 0
+  const high = it.maxMin || 0
+  if (!low && !high) return ''
+  if (low && high) return `${low}–${high} 分钟`
+  if (low) return `最低 ${low} 分钟`
+  return `最高 ${high} 分钟`
+}
+
+function quick(it, delta) {
+  if (delta < 0) {
+    const cur = stat(it).min
+    const use = Math.min(cur, -delta)
+    if (!use) {
+      showToast('今天还没有记录，无法减少', 'err')
+      return
+    }
+    store.addTimeLog({ itemId: it.id, minutes: -use, source: 'manual' })
+    showToast(`已减少 ${use} 分钟`)
+    return
+  }
+  store.addTimeLog({ itemId: it.id, minutes: delta, source: 'manual' })
+  showToast(`已记录 ${delta} 分钟到「${it.name}」`)
+}
+
+const itemFormOpen = ref(false)
+const editingItem = ref(null)
+function openCreate() {
+  editingItem.value = null
+  itemFormOpen.value = true
+}
+function openEdit(it) {
+  editingItem.value = it
+  itemFormOpen.value = true
+}
+function closeItemForm() {
+  itemFormOpen.value = false
+  editingItem.value = null
+}
+
+const logOpen = ref(false)
+const logItemId = ref('')
+function openLog(itemId = '') {
+  logItemId.value = itemId || ''
+  logOpen.value = true
+}
+</script>
+
+<style scoped>
+.time-view {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ov-card {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ov-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, var(--primary-deep), var(--accent));
+  color: #fff;
+  flex: none;
+}
+
+.ov-num-box {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.ov-num {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--accent-deep);
+}
+
+.ov-sub {
+  margin: 0;
+}
+
+.chart-card {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.list-card {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.list-head {
+  align-items: center;
+}
+
+.sec-title {
+  margin: 0;
+  font-size: 15px;
+}
+
+.item-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.t-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--line) 26%, transparent);
+}
+
+.t-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.t-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  flex: none;
+}
+
+.t-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.t-name {
+  font-size: 14.5px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.t-freq {
+  flex: none;
+}
+
+.t-meta {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.t-min {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.t-min.low {
+  color: var(--warn);
+}
+
+.t-min.over {
+  color: var(--danger);
+}
+
+.t-min.rest {
+  color: var(--text-dim);
+}
+
+.t-gap {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 0 6px;
+  border-radius: 999px;
+}
+
+.t-gap.warn {
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+}
+
+.t-gap.over {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+
+.t-gap.ok {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
+}
+
+.t-gap.muted {
+  color: var(--text-dim);
+  background: color-mix(in srgb, var(--line) 60%, transparent);
+}
+
+.t-acts {
+  display: flex;
+  gap: 4px;
+  flex: none;
+}
+
+.q-btn {
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 5px 7px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--accent-deep);
+}
+
+.q-btn:active {
+  transform: scale(0.95);
+}
+</style>
