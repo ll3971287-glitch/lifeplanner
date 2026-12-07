@@ -44,15 +44,10 @@
         <p class="muted mini">{{ freqHint }}</p>
       </div>
 
-      <div class="two-col">
-        <div class="field">
-          <span class="field-label">最低时长（分钟，0=不要求）</span>
-          <input v-model.number="form.minMin" type="number" min="0" step="5" class="input" placeholder="如 30" />
-        </div>
-        <div class="field">
-          <span class="field-label">最高时长（分钟，0=不限）</span>
-          <input v-model.number="form.maxMin" type="number" min="0" step="5" class="input" placeholder="如 90" />
-        </div>
+      <div class="field">
+        <span class="field-label">最低时长（分钟，0=不要求）</span>
+        <input v-model.number="form.minMin" type="number" min="0" step="5" class="input" placeholder="如 60" />
+        <p class="muted mini">只设最低时长，没有上限：超过目标也算完成（可以超时）。</p>
       </div>
 
       <div class="row gap8" style="justify-content: flex-end">
@@ -81,7 +76,7 @@ const icons = TIME_ICON_CHOICES
 const colors = TIME_COLOR_CHOICES
 const freqOptions = TIME_FREQ_OPTIONS
 
-const empty = () => ({ name: '', icon: '🏋️', color: '#0EA5E9', freq: 'daily', minMin: 0, maxMin: 0 })
+const empty = () => ({ name: '', icon: '🏋️', color: '#0EA5E9', freq: 'daily', minMin: 0 })
 const form = reactive(empty())
 
 watch(
@@ -95,7 +90,6 @@ watch(
       form.color = props.item.color || '#0EA5E9'
       form.freq = props.item.freq || 'daily'
       form.minMin = props.item.minMin || 0
-      form.maxMin = props.item.maxMin || 0
     }
   },
   { immediate: true }
@@ -115,7 +109,6 @@ function save() {
     color: form.color,
     freq: form.freq,
     minMin: Math.max(0, Math.round(Number(form.minMin) || 0)),
-    maxMin: Math.max(0, Math.round(Number(form.maxMin) || 0)),
   }
   if (props.item) store.updateTimeItem(props.item.id, payload)
   else store.addTimeItem(payload)
