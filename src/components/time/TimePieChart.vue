@@ -10,10 +10,7 @@
         <circle :cx="SIZE / 2" :cy="SIZE / 2" :r="R" class="empty-ring" />
         <text :x="SIZE / 2" :y="SIZE / 2 + 4" class="axis-label" text-anchor="middle">暂无数据</text>
       </template>
-      <template v-else>
-        <text :x="SIZE / 2" :y="SIZE / 2 - 2" class="center-num" text-anchor="middle">{{ fmtMinutes(totalMin) }}</text>
-        <text :x="SIZE / 2" :y="SIZE / 2 + 14" class="axis-label" text-anchor="middle">共 {{ days }} 天</text>
-      </template>
+      <text v-else :x="SIZE / 2" :y="SIZE - 6" class="axis-label" text-anchor="middle">共 {{ days }} 天 · {{ fmtMinutes(totalMin) }}</text>
     </svg>
 
     <ul class="share-list">
@@ -104,12 +101,6 @@ const segments = computed(() => {
 .axis-label {
   font-size: 11px;
   fill: var(--text-dim);
-}
-
-.center-num {
-  font-size: 14px;
-  font-weight: 800;
-  fill: var(--text);
 }
 
 .share-list {
