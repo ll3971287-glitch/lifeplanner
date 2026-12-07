@@ -1,6 +1,7 @@
 import { DAY_MS, startOfDayTs, endOfDayTs, isSameDayTs, fmtDate, startOfWeekTs } from './utils/date.js'
 import { daysLeft as foodDaysLeft, NEAR_DAYS as FOOD_NEAR_DAYS } from './foodMeta.js'
 import { conditionLabel, shopRate, shopDebtRule } from './rewardMeta.js'
+import { allowedOnDay } from './timeMeta.js'
 
 // ---------- 待办 ----------
 
@@ -800,4 +801,68 @@ export function rewardStatus(state, reward, nowTs = Date.now()) {
     conditionText: conditionLabel(reward),
     reason,
   }
+}
+
+// ---------- 时间板块 ----------
+
+// 某天的时间记录（按事项汇总）：{ totalMin, byItem: { itemId: minutes } }
+export function timeDayTotals(state, dayTs) {
+  const s = startOfDayTs(dayTs)
+  const byItem = {}
+  let totalMin = 0
+  for (const log of state.timeLogs || []) {
+    if (log.at == null || log.at < s || log.at >= s + DAY_MS) continue
+    const m = Number(log.minutes) || 0
+    byItem[log.itemId] = (byItem[log.itemId] || 0) + m
+    totalMin += m
+  }
+  return { totalMin, byItem }
+}
+
+// 单事项在某天的状态：{ min, allowed, gapLow, gapOver, state }
+export function timeItemStats(state, item, dayTs) {
+  const { byItem } = timeDayTotals(state, dayTs)
+  const min = byItem[item.id] || 0
+  const allowed = allowedOnDay(item, startOfDayTs(dayTs))
+  const low = Number(item.minMin) || 0
+  const high = Number(item.maxMin) || 0
+  const gapLow = allowed && low > 0 ? Math.max(0, low - min) : 0
+  const gapOver = allowed && high > 0 ? Math.max(0, min - high) : 0
+  let st = 'ok'
+  if (!allowed) st = 'rest'
+  else if (gapLow > 0) st = 'low'
+  else if (gapOver > 0) st = 'over'
+  return { min, allowed, gapLow, gapOver, state: st }
+}
+
+// 最近 days 天（含今天）的逐日序列：[{ day, totalMin, byItem }]
+export function timeRangeSeries(state, days = 7, nowTs = Date.now()) {
+  const today = startOfDayTs(nowTs)
+  const out = []
+  for (let i = days - 1; i >= 0; i -= 1) {
+    const day = today - i * DAY_MS
+    const { totalMin, byItem } = timeDayTotals(state, day)
+    out.push({ day, totalMin, byItem })
+  }
+  return out
+}
+
+// 最近 days 天各事项占比：[{ item, minutes, pct }]，按分钟倒序
+export function timeRangeShare(state, days = 7, nowTs = Date.now()) {
+  const series = timeRangeSeries(state, days, nowTs)
+  const total = {}
+  let sum = 0
+  for (const d of series) {
+    for (const [id, m] of Object.entries(d.byItem)) {
+      total[id] = (total[id] || 0) + m
+      sum += m
+    }
+  }
+  return (state.timeItems || [])
+    .map((item) => {
+      const minutes = total[item.id] || 0
+      return { item, minutes, pct: sum ? Math.round((minutes / sum) * 100) : 0 }
+    })
+    .filter((x) => x.minutes > 0)
+    .sort((a, b) => b.minutes - a.minutes)
 }
