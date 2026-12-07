@@ -558,8 +558,7 @@ function timeFlag(it) {
   const st = timeStat(it)
   if (st.state === 'rest') return '休息'
   if (st.state === 'low') return `还差 ${st.gapLow} 分`
-  if (st.state === 'over') return `超 ${st.gapOver} 分`
-  return '达标'
+  return st.extra ? `已超 ${st.extra} 分` : '达标'
 }
 
 function openWeekTask(todo) {
@@ -1133,10 +1132,6 @@ const todayReviewDone = computed(() => reviewsFor(store.state, 'day').some((r) =
   color: var(--warn);
 }
 
-.th-min.over {
-  color: var(--danger);
-}
-
 .th-flag {
   font-size: 10.5px;
   font-weight: 700;
@@ -1150,11 +1145,6 @@ const todayReviewDone = computed(() => reviewsFor(store.state, 'day').some((r) =
 .th-flag.low {
   color: var(--warn);
   background: color-mix(in srgb, var(--warn) 14%, transparent);
-}
-
-.th-flag.over {
-  color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 12%, transparent);
 }
 
 .th-flag.ok {
