@@ -23,7 +23,7 @@ export function defaultState() {
       pomodoroBreakMin: 5,
       dailyFocusGoalMin: 120,
       navOrder: ['home', 'todos', 'checkins', 'projects', 'calendar'],
-      homeOrder: ['todayTodos', 'weekCalendar', 'blueprints', 'projects', 'focus', 'checkins', 'dueSoon', 'reviews'],
+      homeOrder: ['todayTodos', 'weekCalendar', 'timeBoard', 'blueprints', 'projects', 'focus', 'checkins', 'dueSoon', 'reviews'],
       showProjectsOnHome: true,
       showTodayTodosOnHome: true,
       // 首页「项目进度」板块显示内容（可自定义）
@@ -57,6 +57,8 @@ export function defaultState() {
     rewards: [],
     rewardRedemptions: [],
     otherBudgets: [],
+    timeItems: [],
+    timeLogs: [],
   }
 }
 
@@ -77,6 +79,8 @@ const REWARD_PATCH_KEYS = [
   'conditionText', 'unlockFrom', 'unlockUntil', 'order',
 ]
 const OTHER_BUDGET_PATCH_KEYS = ['name', 'amount', 'note', 'timeHint', 'order']
+const TIME_ITEM_PATCH_KEYS = ['name', 'icon', 'color', 'freq', 'minMin', 'maxMin', 'order']
+const TIME_FREQS = ['daily', 'alternate', 'free']
 const MEDIA_PATCH_KEYS = [
   'category', 'status', 'title', 'creator', 'coverUrl', 'startDate', 'endDate', 'rating', 'tags',
   'oneLine', 'review', 'memo', 'favorite', 'progress', 'reviewNotes',
@@ -101,7 +105,7 @@ export function normalizeData(raw) {
   const out = { ...def }
   if (raw && typeof raw === 'object') {
     if (typeof raw.version === 'number') out.version = raw.version
-    for (const arr of ['tags', 'todos', 'projects', 'projectSubTasks', 'checkins', 'checkinRecords', 'sessions', 'reviews', 'blueprints', 'relations', 'goals', 'mediaItems', 'foodItems', 'rewards', 'rewardRedemptions', 'otherBudgets']) {
+    for (const arr of ['tags', 'todos', 'projects', 'projectSubTasks', 'checkins', 'checkinRecords', 'sessions', 'reviews', 'blueprints', 'relations', 'goals', 'mediaItems', 'foodItems', 'rewards', 'rewardRedemptions', 'otherBudgets', 'timeItems', 'timeLogs']) {
       if (Array.isArray(raw[arr])) out[arr] = raw[arr]
     }
     // 专注链预设：旧版单条文案自动迁移为预设列表
@@ -153,7 +157,15 @@ export function normalizeData(raw) {
       arr.splice(idx === -1 ? 0 : idx + 1, 0, 'weekCalendar')
       out.settings.homeOrder = arr
     }
-    // 默认导航顺序调整：打卡移到第三位（仅当仍是旧的默认顺序时迁移，用户自定义过的不动）
+    // 首页新增「时间」卡片：老数据顺序里补进去（放在本周日历之后）
+    if (Array.isArray(out.settings.homeOrder) && !out.settings.homeOrder.includes('timeBoard')) {
+      const arr = [...out.settings.homeOrder]
+      const anchor = arr.indexOf('weekCalendar')
+      const at = anchor === -1 ? (arr.indexOf('todayTodos') === -1 ? 0 : arr.indexOf('todayTodos') + 1) : anchor + 1
+      arr.splice(at, 0, 'timeBoard')
+      out.settings.homeOrder = arr
+    }
+    // 默认导航顺序调整：打卡移到第三位（仅当仍是默认顺序时迁移，用户自定义过的不动）
     const LEGACY_NAV = ['home', 'todos', 'projects', 'calendar', 'checkins']
     if (Array.isArray(out.settings.navOrder) && out.settings.navOrder.join(',') === LEGACY_NAV.join(',')) {
       out.settings.navOrder = [...def.settings.navOrder]
@@ -167,8 +179,9 @@ export function createStore({ dbImpl = db, now = () => Date.now() } = {}) {
   const focusState = reactive({
     mode: 'pomodoro',
     phase: 'idle', // idle | run | pause | break
-    targetType: 'none', // none | todo | projectSub
+    targetType: 'none', // none | todo | projectSub | checkin | time
     targetId: null,
+    timeItemId: null, // 时间板块：本次专注计入的时间事项
     runStartTs: 0,
     accumMs: 0,
     breakStartTs: 0,
@@ -666,12 +679,19 @@ export function createStore({ dbImpl = db, now = () => Date.now() } = {}) {
 
   // ---------- 专注 ----------
   // 准备一次专注：设置模式与目标（专注入口直接跳转专注主页面，不再有中间浮层）
-  function prepareFocus({ mode = null, targetType = 'none', targetId = null } = {}) {
+  function prepareFocus({ mode = null, targetType = 'none', targetId = null, timeItemId = undefined } = {}) {
     if (focusState.phase === 'idle' || focusState.phase === 'break') {
       if (mode) focusState.mode = mode
       focusState.targetType = targetType || 'none'
       focusState.targetId = targetId || null
+      if (timeItemId !== undefined) focusState.timeItemId = timeItemId || null
     }
+  }
+
+  // 时间板块：本次专注计入哪个事项（可空）
+  function setFocusTimeItem(id) {
+    if (focusState.phase !== 'idle' && focusState.phase !== 'break') return
+    focusState.timeItemId = id || null
   }
 
   function setFocusTarget(targetType, targetId) {
@@ -721,12 +741,13 @@ export function createStore({ dbImpl = db, now = () => Date.now() } = {}) {
     focusState.phase = 'run'
   }
 
-  function addSession({ mode, targetType = 'none', targetId = null, startAt, endAt, durationMin = 0, plannedMinutes = null, status = 'completed' } = {}) {
+  function addSession({ mode, targetType = 'none', targetId = null, timeItemId = null, startAt, endAt, durationMin = 0, plannedMinutes = null, status = 'completed' } = {}) {
     const s = {
       id: uid(),
       mode,
       targetType: targetType || 'none',
       targetId: targetId || null,
+      timeItemId: timeItemId || null,
       startAt,
       endAt,
       durationMin,
@@ -769,15 +790,20 @@ export function createStore({ dbImpl = db, now = () => Date.now() } = {}) {
     if (netMs >= 60000) {
       const startAt = focusState.runStartTs || t
       const durationMin = auto ? state.settings.pomodoroFocusMin : Math.max(1, Math.round(netMs / 60000))
-      addSession({
+      const session = addSession({
         mode,
         targetType,
         targetId,
+        timeItemId: focusState.timeItemId,
         startAt,
         endAt: t,
         durationMin,
         plannedMinutes: mode === 'pomodoro' ? state.settings.pomodoroFocusMin : null,
       })
+      // 时间板块联动：专注结束自动把时长累加到所选的「时间事项」
+      if (focusState.timeItemId && state.timeItems.some((i) => i.id === focusState.timeItemId)) {
+        addTimeLog({ itemId: focusState.timeItemId, minutes: durationMin, at: t, source: 'focus', sessionId: session.id })
+      }
       // 打卡项目专注：完成一轮番茄自动记为一次打卡（时长型计入 minutes）
       if (auto && targetType === 'checkin' && targetId && state.checkins.some((c) => c.id === targetId)) {
         addCheckinRecord(targetId, { count: 1, durationMin, at: t, note: '专注完成', fromFocus: true })
@@ -1337,6 +1363,64 @@ export function createStore({ dbImpl = db, now = () => Date.now() } = {}) {
     scheduleSave()
   }
 
+  // ---------- 时间板块 ----------
+  function addTimeItem({ name, icon = '⏱', color = '#0EA5E9', freq = 'daily', minMin = 0, maxMin = 0 } = {}) {
+    const item = {
+      id: uid(),
+      name,
+      icon: icon || '⏱',
+      color: color || '#0EA5E9',
+      freq: TIME_FREQS.includes(freq) ? freq : 'daily',
+      minMin: Math.max(0, Math.round(Number(minMin) || 0)),
+      maxMin: Math.max(0, Math.round(Number(maxMin) || 0)),
+      order: state.timeItems.length,
+      createdAt: now(),
+    }
+    state.timeItems.push(item)
+    scheduleSave()
+    return item
+  }
+
+  function updateTimeItem(id, p) {
+    const item = state.timeItems.find((x) => x.id === id)
+    if (!item) return null
+    patch(item, p, TIME_ITEM_PATCH_KEYS)
+    if ('freq' in p) item.freq = TIME_FREQS.includes(p.freq) ? p.freq : 'daily'
+    if ('minMin' in p) item.minMin = Math.max(0, Math.round(Number(p.minMin) || 0))
+    if ('maxMin' in p) item.maxMin = Math.max(0, Math.round(Number(p.maxMin) || 0))
+    scheduleSave()
+    return item
+  }
+
+  function deleteTimeItem(id) {
+    state.timeItems = state.timeItems.filter((x) => x.id !== id)
+    state.timeLogs = state.timeLogs.filter((l) => l.itemId !== id)
+    if (focusState.timeItemId === id) focusState.timeItemId = null
+    scheduleSave()
+  }
+
+  // 时间记录：分可为负数（撤销误记）？保持正数；at 默认为当前时刻，可补记过去
+  function addTimeLog({ itemId, minutes, at = null, source = 'manual', sessionId = null } = {}) {
+    const mins = Math.round(Number(minutes) || 0)
+    if (!itemId || !mins) return null
+    const log = {
+      id: uid(),
+      itemId,
+      minutes: mins,
+      at: at == null ? now() : Number(at),
+      source: source === 'focus' ? 'focus' : 'manual',
+      sessionId: sessionId || null,
+    }
+    state.timeLogs.push(log)
+    scheduleSave()
+    return log
+  }
+
+  function deleteTimeLog(id) {
+    state.timeLogs = state.timeLogs.filter((l) => l.id !== id)
+    scheduleSave()
+  }
+
   // ---------- 复盘 ----------
   function addReview({ type = 'day', periodDate = null, fields = {}, goals = [] } = {}) {
     const r = {
@@ -1413,7 +1497,7 @@ export function createStore({ dbImpl = db, now = () => Date.now() } = {}) {
     return JSON.parse(JSON.stringify({ ...state, version: 1 }))
   }
 
-  const DATA_ARRS = ['tags', 'todos', 'projects', 'projectSubTasks', 'checkins', 'checkinRecords', 'sessions', 'reviews', 'blueprints', 'relations', 'goals', 'mediaItems', 'foodItems', 'rewards', 'rewardRedemptions', 'otherBudgets']
+  const DATA_ARRS = ['tags', 'todos', 'projects', 'projectSubTasks', 'checkins', 'checkinRecords', 'sessions', 'reviews', 'blueprints', 'relations', 'goals', 'mediaItems', 'foodItems', 'rewards', 'rewardRedemptions', 'otherBudgets', 'timeItems', 'timeLogs']
 
   function assertValidData(d) {
     if (!d || typeof d !== 'object') throw new Error('文件内容不是有效的数据对象')
@@ -1537,6 +1621,12 @@ export function createStore({ dbImpl = db, now = () => Date.now() } = {}) {
     addOtherBudget,
     updateOtherBudget,
     deleteOtherBudget,
+    addTimeItem,
+    updateTimeItem,
+    deleteTimeItem,
+    addTimeLog,
+    deleteTimeLog,
+    setFocusTimeItem,
     setSetting,
     init,
     reload,
