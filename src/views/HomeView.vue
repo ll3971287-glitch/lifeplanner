@@ -1,8 +1,14 @@
 <template>
   <div class="home">
     <header class="hello">
-      <h1 class="greet">{{ greetText }}</h1>
-      <p class="muted date-line">{{ fullDateText }}</p>
+      <div class="hello-main">
+        <h1 class="greet">{{ greetText }}</h1>
+        <p class="muted date-line">{{ fullDateText }}</p>
+      </div>
+      <button type="button" class="time-entry" title="进入时间板块" @click="router.push('/time')">
+        <Icon name="timer" :size="15" />
+        <span>时间</span>
+      </button>
     </header>
 
     <div ref="homeGridRef" class="home-grid">
@@ -867,6 +873,35 @@ const todayReviewDone = computed(() => reviewsFor(store.state, 'day').some((r) =
 
 .hello {
   padding: 4px 2px;
+}
+
+.hello {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.hello-main {
+  min-width: 0;
+}
+
+.time-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--accent-deep);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.time-entry:active {
+  transform: scale(0.96);
 }
 
 .greet {
