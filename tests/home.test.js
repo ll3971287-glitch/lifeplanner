@@ -32,6 +32,7 @@ function mountHome() {
       { path: '/checkins/:id', component: { template: '<div/>' } },
       { path: '/reviews', component: { template: '<div/>' } },
       { path: '/tags', component: { template: '<div/>' } },
+      { path: '/time', component: { template: '<div/>' } },
     ],
   })
   router.push('/')
@@ -469,6 +470,31 @@ describe('首页项目板块：可选择显示哪些项目', () => {
     await target.find('.switch').trigger('click')
     await w.find('.btn-primary').trigger('click')
     expect(store.state.projects[0].onHome).toBe(false)
+    w.unmount()
+  })
+})
+
+describe('首页时间卡片', () => {
+  it('有事项时显示今日时长与各事项状态，点击进入时间板块', async () => {
+    const it = store.addTimeItem({ name: '健身', icon: '🏋️', color: '#22C55E', minMin: 30, maxMin: 0 })
+    store.addTimeLog({ itemId: it.id, minutes: 20 })
+    const { w, router } = mountHome()
+    await nextTick()
+    const card = w.findAll('.h-card').find((c) => c.text().includes('时间'))
+    expect(card).toBeTruthy()
+    expect(card.text()).toContain('健身')
+    expect(card.text()).toContain('20 分钟')
+    expect(card.text()).toContain('还差 10 分')
+    await card.findAll('button').find((b) => b.text().includes('时间板块')).trigger('click')
+    await new Promise((r) => setTimeout(r, 10))
+    expect(router.currentRoute.value.path).toBe('/time')
+    w.unmount()
+  })
+
+  it('没有事项时不显示时间卡片', async () => {
+    const { w } = mountHome()
+    await nextTick()
+    expect(w.findAll('.h-card').some((c) => c.text().includes('时间'))).toBe(false)
     w.unmount()
   })
 })
