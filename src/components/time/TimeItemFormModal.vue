@@ -50,6 +50,14 @@
         <p class="muted mini">只设最低时长，没有上限：超过目标也算完成（可以超时）。</p>
       </div>
 
+      <div class="row-between opt-row">
+        <div class="opt-text">
+          <span class="opt-name">娱乐事项</span>
+          <p class="muted mini">标记为娱乐（如刷剧、游戏），超过最低时长会给警示标志。</p>
+        </div>
+        <Switch :model-value="!!form.entertainment" @update:model-value="form.entertainment = $event" />
+      </div>
+
       <div class="row gap8" style="justify-content: flex-end">
         <button type="button" class="btn btn-outline btn-sm" @click="$emit('close')">取消</button>
         <button type="button" class="btn btn-primary btn-sm" :disabled="!form.name.trim()" @click="save">保存</button>
@@ -62,6 +70,7 @@
 import { computed, reactive, watch } from 'vue'
 import BaseModal from '../ui/BaseModal.vue'
 import SegControl from '../ui/SegControl.vue'
+import Switch from '../ui/Switch.vue'
 import { store } from '../../store.js'
 import { TIME_FREQ_OPTIONS, TIME_ICON_CHOICES, TIME_COLOR_CHOICES } from '../../timeMeta.js'
 import { showToast } from '../../ui.js'
@@ -76,7 +85,7 @@ const icons = TIME_ICON_CHOICES
 const colors = TIME_COLOR_CHOICES
 const freqOptions = TIME_FREQ_OPTIONS
 
-const empty = () => ({ name: '', icon: '🏋️', color: '#0EA5E9', freq: 'daily', minMin: 0 })
+const empty = () => ({ name: '', icon: '🏋️', color: '#0EA5E9', freq: 'daily', minMin: 0, entertainment: false })
 const form = reactive(empty())
 
 watch(
@@ -90,6 +99,7 @@ watch(
       form.color = props.item.color || '#0EA5E9'
       form.freq = props.item.freq || 'daily'
       form.minMin = props.item.minMin || 0
+      form.entertainment = !!props.item.entertainment
     }
   },
   { immediate: true }
@@ -109,6 +119,7 @@ function save() {
     color: form.color,
     freq: form.freq,
     minMin: Math.max(0, Math.round(Number(form.minMin) || 0)),
+    entertainment: !!form.entertainment,
   }
   if (props.item) store.updateTimeItem(props.item.id, payload)
   else store.addTimeItem(payload)
@@ -200,5 +211,18 @@ function save() {
 .mini {
   font-size: 11.5px;
   margin: 0;
+}
+
+.opt-row {
+  gap: 10px;
+}
+
+.opt-text {
+  min-width: 0;
+}
+
+.opt-name {
+  font-size: 13.5px;
+  font-weight: 700;
 }
 </style>
