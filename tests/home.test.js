@@ -476,7 +476,7 @@ describe('首页项目板块：可选择显示哪些项目', () => {
 
 describe('首页时间卡片', () => {
   it('有事项时显示今日时长与各事项状态，点击进入时间板块', async () => {
-    const it = store.addTimeItem({ name: '健身', icon: '🏋️', color: '#22C55E', minMin: 30, maxMin: 0 })
+    const it = store.addTimeItem({ name: '健身', icon: '🏋️', color: '#22C55E', minMin: 30 })
     store.addTimeLog({ itemId: it.id, minutes: 20 })
     const { w, router } = mountHome()
     await nextTick()
