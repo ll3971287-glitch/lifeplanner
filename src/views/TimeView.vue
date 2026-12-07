@@ -28,7 +28,7 @@
         <SegControl :model-value="days" :options="dayOptions" @update:model-value="days = $event" />
       </div>
       <TimeBarChart v-if="chart === 'bar'" :series="series" :items="items" />
-      <TimePieChart v-else :share="share" :days="days" />
+      <TimePieChart v-else :plan="plan" :days="days" />
     </section>
 
     <!-- 事项列表 -->
@@ -89,7 +89,7 @@ import TimePieChart from '../components/time/TimePieChart.vue'
 import TimeItemFormModal from '../components/time/TimeItemFormModal.vue'
 import TimeLogModal from '../components/time/TimeLogModal.vue'
 import { store } from '../store.js'
-import { timeDayTotals, timeRangeSeries, timeRangeShare, timeItemStats } from '../selectors.js'
+import { timeDayTotals, timeRangeSeries, timeRangePlan, timeItemStats } from '../selectors.js'
 import { freqLabel, fmtMinutes } from '../timeMeta.js'
 import { showToast } from '../ui.js'
 
@@ -110,7 +110,7 @@ const dayOptions = [
 const items = computed(() => [...(store.state.timeItems || [])].sort((a, b) => (a.order || 0) - (b.order || 0)))
 const today = computed(() => timeDayTotals(store.state, Date.now()))
 const series = computed(() => timeRangeSeries(store.state, days.value, Date.now()))
-const share = computed(() => timeRangeShare(store.state, days.value, Date.now()))
+const plan = computed(() => timeRangePlan(store.state, days.value, Date.now()))
 
 const statsList = computed(() => items.value.map((it) => timeItemStats(store.state, it, Date.now())))
 const okCount = computed(() => statsList.value.filter((s) => s.state === 'ok').length)
