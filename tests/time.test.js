@@ -1,0 +1,244 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
+import { store, defaultState, normalizeData } from '../src/store.js'
+import {
+  timeDayTotals,
+  timeItemStats,
+  timeRangeSeries,
+  timeRangeShare,
+} from '../src/selectors.js'
+import { fmtMinutes, allowedOnDay } from '../src/timeMeta.js'
+import TimeView from '../src/views/TimeView.vue'
+import TimeBarChart from '../src/components/time/TimeBarChart.vue'
+import TimePieChart from '../src/components/time/TimePieChart.vue'
+import TimeItemFormModal from '../src/components/time/TimeItemFormModal.vue'
+import TimeLogModal from '../src/components/time/TimeLogModal.vue'
+import { startOfDayTs, DAY_MS } from '../src/utils/date.js'
+
+beforeEach(() => {
+  store._replace(defaultState())
+})
+
+afterEach(() => {
+  document.body.innerHTML = ''
+})
+
+const today0 = () => startOfDayTs(Date.now())
+
+function addItem(patch = {}) {
+  return store.addTimeItem({ name: '健身', icon: '🏋️', color: '#22C55E', minMin: 30, maxMin: 60, ...patch })
+}
+
+describe('时间板块：事项与规则', () => {
+  it('新增事项带默认值与规则字段', () => {
+    const it = addItem()
+    expect(it).toMatchObject({ name: '健身', icon: '🏋️', color: '#22C55E', freq: 'daily', minMin: 30, maxMin: 60 })
+    expect(store.state.timeItems).toHaveLength(1)
+    // 非法频率回退为每天
+    store.updateTimeItem(it.id, { freq: 'oops' })
+    expect(store.state.timeItems[0].freq).toBe('daily')
+  })
+
+  it('最低/最高：不足提示还差，超出提示超出，达到区间算达标', () => {
+    const it = addItem({ minMin: 30, maxMin: 60 })
+    const d = today0()
+
+    expect(timeItemStats(store.state, it, d)).toMatchObject({ state: 'low', min: 0, gapLow: 30 })
+    store.addTimeLog({ itemId: it.id, minutes: 20, at: d + 12 * 3600000 })
+    expect(timeItemStats(store.state, it, d)).toMatchObject({ state: 'low', gapLow: 10 })
+
+    store.addTimeLog({ itemId: it.id, minutes: 20, at: d + 13 * 3600000 })
+    expect(timeItemStats(store.state, it, d)).toMatchObject({ state: 'ok', min: 40, gapLow: 0, gapOver: 0 })
+
+    store.addTimeLog({ itemId: it.id, minutes: 30, at: d + 14 * 3600000 })
+    expect(timeItemStats(store.state, it, d)).toMatchObject({ state: 'over', min: 70, gapOver: 10 })
+  })
+
+  it('隔一天：以创建日为第 0 天单双日交替；不限则每天可记且不要求', () => {
+    const alt = addItem({ name: '钢琴', freq: 'alternate' })
+    const base = startOfDayTs(alt.createdAt)
+    expect(allowedOnDay(alt, base)).toBe(true)
+    expect(allowedOnDay(alt, base + DAY_MS)).toBe(false)
+    expect(allowedOnDay(alt, base + 2 * DAY_MS)).toBe(true)
+
+    // 不要求的日子：状态为 rest
+    const nextDay = base + DAY_MS
+    expect(timeItemStats(store.state, alt, nextDay)).toMatchObject({ state: 'rest', allowed: false })
+
+    const free = addItem({ name: '随手记', freq: 'free', minMin: 0, maxMin: 0 })
+    expect(timeItemStats(store.state, free, base)).toMatchObject({ state: 'ok' })
+  })
+
+  it('删除事项时级联删除其时间记录', () => {
+    const it = addItem()
+    store.addTimeLog({ itemId: it.id, minutes: 30 })
+    expect(store.state.timeLogs).toHaveLength(1)
+    store.deleteTimeItem(it.id)
+    expect(store.state.timeItems).toHaveLength(0)
+    expect(store.state.timeLogs).toHaveLength(0)
+  })
+})
+
+describe('时间板块：记录与统计', () => {
+  it('按天汇总：同一天的记录累加，不同天分开', () => {
+    const it = addItem()
+    const d = today0()
+    store.addTimeLog({ itemId: it.id, minutes: 30, at: d + 9 * 3600000 })
+    store.addTimeLog({ itemId: it.id, minutes: 15, at: d + 20 * 3600000 })
+    store.addTimeLog({ itemId: it.id, minutes: 60, at: d - DAY_MS + 9 * 3600000 })
+
+    expect(timeDayTotals(store.state, d).totalMin).toBe(45)
+    expect(timeDayTotals(store.state, d).byItem[it.id]).toBe(45)
+    expect(timeDayTotals(store.state, d - DAY_MS).totalMin).toBe(60)
+  })
+
+  it('可补记过去的日期（记录算在所选那天）', async () => {
+    const it = addItem()
+    const w = mount(TimeLogModal, { props: { open: true, defaultItemId: it.id } })
+    await nextTick()
+    const panel = document.body.querySelector('.modal-panel')
+    const dateInput = panel.querySelector('input[type="date"]')
+    const yesterday = new Date(Date.now() - DAY_MS)
+    const ymd = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`
+    dateInput.value = ymd
+    dateInput.dispatchEvent(new Event('change'))
+    await nextTick()
+    ;[...panel.querySelectorAll('button')].find((b) => b.textContent.includes('保存')).click()
+    await nextTick()
+    expect(store.state.timeLogs).toHaveLength(1)
+    expect(startOfDayTs(store.state.timeLogs[0].at)).toBe(startOfDayTs(Date.now() - DAY_MS))
+    w.unmount()
+  })
+
+  it('最近 N 天序列与占比：条数与总时长正确，占比合计 100', () => {
+    const a = addItem({ name: '学习', minMin: 0, maxMin: 0 })
+    const b = addItem({ name: '健身', minMin: 0, maxMin: 0 })
+    const d = today0()
+    store.addTimeLog({ itemId: a.id, minutes: 90, at: d + 9 * 3600000 })
+    store.addTimeLog({ itemId: b.id, minutes: 30, at: d + 18 * 3600000 })
+
+    const series = timeRangeSeries(store.state, 7, d + 12 * 3600000)
+    expect(series).toHaveLength(7)
+    expect(series[6].totalMin).toBe(120)
+    expect(series[6].byItem[a.id]).toBe(90)
+
+    const share = timeRangeShare(store.state, 7, d + 12 * 3600000)
+    expect(share).toHaveLength(2)
+    expect(share[0].item.id).toBe(a.id) // 90 分钟在前
+    expect(share[0].pct + share[1].pct).toBe(100)
+    expect(fmtMinutes(120)).toBe('2 小时')
+  })
+})
+
+describe('时间板块：专注联动', () => {
+  it('专注结束自动把时长累加到所选时间事项，并记录来源', () => {
+    const it = addItem({ name: '学习' })
+    store.focusState.phase = 'idle'
+    store.setFocusTimeItem(it.id)
+    store.startFocusRun({ mode: 'pomodoro' })
+    store.endFocusRun({ auto: true }, Date.now() + 25 * 60000)
+
+    expect(store.state.timeLogs).toHaveLength(1)
+    const log = store.state.timeLogs[0]
+    expect(log.itemId).toBe(it.id)
+    expect(log.minutes).toBe(25)
+    expect(log.source).toBe('focus')
+    // 会话上也带上事项 id，便于记录列表展示
+    expect(store.state.sessions[0].timeItemId).toBe(it.id)
+  })
+
+  it('未选时间事项时，专注结束不写时间记录', () => {
+    store.setFocusTimeItem(null)
+    store.startFocusRun({ mode: 'pomodoro' })
+    store.endFocusRun({ auto: true }, Date.now() + 25 * 60000)
+    expect(store.state.timeLogs).toHaveLength(0)
+  })
+})
+
+describe('时间板块：页面与图表', () => {
+  it('页面展示今日总时长、事项状态与快捷加时', async () => {
+    const it = addItem({ name: '健身', minMin: 30 })
+    const w = mount(TimeView)
+    await nextTick()
+    expect(w.text()).toContain('时间事项')
+    expect(w.text()).toContain('健身')
+    expect(w.text()).toContain('还差 30 分钟')
+
+    // 快捷 +30
+    await w.findAll('.q-btn').find((b) => b.text() === '+30').trigger('click')
+    await nextTick()
+    expect(store.state.timeLogs).toHaveLength(1)
+    expect(store.state.timeLogs[0].itemId).toBe(it.id)
+    expect(store.state.timeLogs[0].minutes).toBe(30)
+
+    // 达标后提示达标
+    expect(w.text()).toContain('达标')
+    w.unmount()
+  })
+
+  it('条状图与饼状图可切换渲染', async () => {
+    const a = addItem({ name: '学习', minMin: 0, maxMin: 0 })
+    store.addTimeLog({ itemId: a.id, minutes: 60 })
+    const w = mount(TimeView)
+    await nextTick()
+    expect(w.findComponent(TimeBarChart).exists()).toBe(true)
+    expect(w.findAll('.bar').length).toBeGreaterThan(0)
+
+    // 切到饼图
+    const chartSegs = w.findAll('.seg-item').slice(0, 2)
+    await chartSegs[1].trigger('click')
+    await nextTick()
+    expect(w.findComponent(TimePieChart).exists()).toBe(true)
+    expect(w.findAll('.slice').length).toBe(1)
+    w.unmount()
+  })
+
+  it('事项表单可设置频率与最低/最高时长', async () => {
+    const w = mount(TimeItemFormModal, { props: { open: true } })
+    await nextTick()
+    const panel = document.body.querySelector('.modal-panel')
+    const nameInput = panel.querySelector('input')
+    nameInput.value = '弹钢琴'
+    nameInput.dispatchEvent(new Event('input'))
+    // 频率选「隔一天」
+    const freqSeg = [...panel.querySelectorAll('.seg-item')].find((s) => s.textContent === '隔一天')
+    freqSeg.click()
+    await nextTick()
+    // 最低/最高
+    const nums = [...panel.querySelectorAll('input[type="number"]')]
+    nums[0].value = '20'
+    nums[0].dispatchEvent(new Event('input'))
+    nums[1].value = '45'
+    nums[1].dispatchEvent(new Event('input'))
+    await nextTick()
+    ;[...panel.querySelectorAll('button')].find((b) => b.textContent.includes('保存')).click()
+    await nextTick()
+    const saved = store.state.timeItems[0]
+    expect(saved).toMatchObject({ name: '弹钢琴', freq: 'alternate', minMin: 20, maxMin: 45 })
+    w.unmount()
+  })
+})
+
+describe('时间板块：持久化', () => {
+  it('normalizeData 保留 timeItems / timeLogs（刷新不丢）', () => {
+    const out = normalizeData({
+      todos: [],
+      timeItems: [{ id: 't1', name: '健身', minMin: 30 }],
+      timeLogs: [{ id: 'l1', itemId: 't1', minutes: 30, at: 1 }],
+    })
+    expect(out.timeItems).toHaveLength(1)
+    expect(out.timeLogs).toHaveLength(1)
+  })
+
+  it('导出导入往返不丢时间数据', async () => {
+    const it = addItem()
+    store.addTimeLog({ itemId: it.id, minutes: 45 })
+    const exported = store.exportData()
+    store._replace(defaultState())
+    const missing = await store.importData(exported)
+    expect(missing).toEqual([])
+    expect(store.state.timeItems).toHaveLength(1)
+    expect(store.state.timeLogs).toHaveLength(1)
+  })
+})
