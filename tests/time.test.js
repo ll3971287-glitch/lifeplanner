@@ -11,7 +11,6 @@ import {
 } from '../src/selectors.js'
 import { fmtMinutes, allowedOnDay } from '../src/timeMeta.js'
 import TimeView from '../src/views/TimeView.vue'
-import TimeBarChart from '../src/components/time/TimeBarChart.vue'
 import TimePieChart from '../src/components/time/TimePieChart.vue'
 import TimeItemFormModal from '../src/components/time/TimeItemFormModal.vue'
 import TimeLogModal from '../src/components/time/TimeLogModal.vue'
@@ -181,25 +180,19 @@ describe('时间板块：页面与图表', () => {
     w.unmount()
   })
 
-  it('默认进入即定位到饼状图 + 1 天；可切换条状图', async () => {
+  it('默认进入即定位到「1 天」的数据；只保留饼状图（条状图已移除）', async () => {
     const a = addItem({ name: '学习', minMin: 0 })
     store.addTimeLog({ itemId: a.id, minutes: 60 })
     const w = mount(TimeView)
     await nextTick()
-    // 默认饼图（目标板块 + 已完成实色两层）
+    // 只有饼图，没有条状图
     expect(w.findComponent(TimePieChart).exists()).toBe(true)
     expect(w.findAll('.slice-base').length).toBe(1)
+    expect(w.text()).not.toContain('条状图')
     // 默认 1 天
     const labels = w.findAll('.seg-item').map((x) => x.text())
-    expect(labels).toContain('1 天')
+    expect(labels).toEqual(['1 天', '7 天', '14 天', '30 天'])
     expect(w.findComponent(TimePieChart).props('days')).toBe(1)
-
-    // 切到条状图
-    const chartSegs = w.findAll('.seg-item').slice(0, 2)
-    await chartSegs[0].trigger('click')
-    await nextTick()
-    expect(w.findComponent(TimeBarChart).exists()).toBe(true)
-    expect(w.findAll('.bar').length).toBeGreaterThan(0)
     w.unmount()
   })
 
@@ -311,6 +304,44 @@ describe('时间板块：饼图按目标分块', () => {
     const pie = w.findComponent(TimePieChart)
     expect(pie.findAll('.slice-base')).toHaveLength(1)
     expect(pie.find('.share-list').text()).toContain('无最低要求')
+    w.unmount()
+  })
+})
+
+describe('时间板块：娱乐事项与超时显示', () => {
+  it('娱乐事项超时给出警示标志；饼图下方正常显示 >100% 与「已超」', async () => {
+    const fun = store.addTimeItem({ name: '刷剧', icon: '📺', color: '#F97316', minMin: 60, entertainment: true })
+    store.addTimeLog({ itemId: fun.id, minutes: 90 })
+
+    const st = timeItemStats(store.state, fun, today0())
+    expect(st).toMatchObject({ state: 'ok', extra: 30, pct: 150 })
+
+    const w = mount(TimeView)
+    await nextTick()
+    // 行上有「娱乐」标记和超时警示
+    const row = w.findAll('.t-item').find((r) => r.text().includes('刷剧'))
+    expect(row.find('.t-ent').text()).toBe('娱乐')
+    expect(row.text()).toContain('⚠ 娱乐超时')
+    expect(row.text()).toContain('已超 30 分钟')
+
+    // 饼图下方图例：150% + 已超
+    const pie = w.findComponent(TimePieChart)
+    const legend = pie.find('.share-list').text()
+    expect(legend).toContain('150%')
+    expect(legend).toContain('已超 30 分钟')
+    w.unmount()
+  })
+
+  it('非娱乐事项超时不出现警示，但仍显示已超与 >100%', async () => {
+    const it = store.addTimeItem({ name: '学习', icon: '📚', color: '#0EA5E9', minMin: 60 })
+    store.addTimeLog({ itemId: it.id, minutes: 75 })
+    const w = mount(TimeView)
+    await nextTick()
+    const row = w.findAll('.t-item').find((r) => r.text().includes('学习'))
+    expect(row.text()).not.toContain('娱乐超时')
+    expect(row.find('.t-ent').exists()).toBe(false)
+    expect(row.text()).toContain('已超 15 分钟')
+    expect(w.findComponent(TimePieChart).find('.share-list').text()).toContain('125%')
     w.unmount()
   })
 })
