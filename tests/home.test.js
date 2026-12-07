@@ -498,3 +498,17 @@ describe('首页时间卡片', () => {
     w.unmount()
   })
 })
+
+describe('首页右上角时间入口', () => {
+  it('首页右上角有时间按钮，点击进入时间板块', async () => {
+    const { w, router } = mountHome()
+    await nextTick()
+    const btn = w.find('.time-entry')
+    expect(btn.exists()).toBe(true)
+    expect(btn.text()).toContain('时间')
+    await btn.trigger('click')
+    await new Promise((r) => setTimeout(r, 10))
+    expect(router.currentRoute.value.path).toBe('/time')
+    w.unmount()
+  })
+})
