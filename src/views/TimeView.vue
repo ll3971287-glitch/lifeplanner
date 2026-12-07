@@ -23,11 +23,10 @@
     <!-- 图表 -->
     <section class="card chart-card">
       <div class="row-between gap8 wrap">
-        <SegControl :model-value="chart" :options="chartOptions" @update:model-value="chart = $event" />
+        <span class="chart-title"><Icon name="timer" :size="14" /> 时间分配</span>
         <SegControl :model-value="days" :options="dayOptions" @update:model-value="days = $event" />
       </div>
-      <TimeBarChart v-if="chart === 'bar'" :series="series" :items="items" />
-      <TimePieChart v-else :plan="plan" :days="days" />
+      <TimePieChart :plan="plan" :days="days" />
     </section>
 
     <!-- 事项列表 -->
@@ -46,6 +45,7 @@
             <div class="t-info">
               <div class="row gap6 t-title-line">
                 <span class="t-name">{{ it.name }}</span>
+                <span v-if="it.entertainment" class="t-ent">娱乐</span>
                 <span class="t-freq muted mini">{{ freqLabel(it.freq) }}</span>
               </div>
               <div class="row gap6 t-meta">
@@ -54,6 +54,7 @@
                 <span v-else-if="stat(it).state === 'rest'" class="t-gap muted">今天休息</span>
                 <span v-else class="t-gap ok">达标</span>
                 <span v-if="stat(it).extra" class="t-gap extra">已超 {{ fmtMinutes(stat(it).extra) }}</span>
+                <span v-if="it.entertainment && stat(it).extra" class="t-gap warn-warn">⚠ 娱乐超时</span>
                 <span v-if="it.minMin" class="muted mini">最低 {{ it.minMin }} 分钟</span>
               </div>
             </div>
@@ -90,22 +91,16 @@ import { computed, ref } from 'vue'
 import Icon from '../components/ui/Icon.vue'
 import SegControl from '../components/ui/SegControl.vue'
 import EmptyState from '../components/ui/EmptyState.vue'
-import TimeBarChart from '../components/time/TimeBarChart.vue'
 import TimePieChart from '../components/time/TimePieChart.vue'
 import TimeItemFormModal from '../components/time/TimeItemFormModal.vue'
 import TimeLogModal from '../components/time/TimeLogModal.vue'
 import { store } from '../store.js'
-import { timeDayTotals, timeRangeSeries, timeRangePlan, timeItemStats } from '../selectors.js'
+import { timeDayTotals, timeRangePlan, timeItemStats } from '../selectors.js'
 import { freqLabel, fmtMinutes } from '../timeMeta.js'
 import { showToast } from '../ui.js'
 
-// 进入即定位到「饼状图 + 1 天」
-const chart = ref('pie')
+// 进入即定位到「1 天」
 const days = ref(1)
-const chartOptions = [
-  { label: '条状图', value: 'bar' },
-  { label: '饼状图', value: 'pie' },
-]
 const dayOptions = [
   { label: '1 天', value: 1 },
   { label: '7 天', value: 7 },
@@ -115,7 +110,6 @@ const dayOptions = [
 
 const items = computed(() => [...(store.state.timeItems || [])].sort((a, b) => (a.order || 0) - (b.order || 0)))
 const today = computed(() => timeDayTotals(store.state, Date.now()))
-const series = computed(() => timeRangeSeries(store.state, days.value, Date.now()))
 const plan = computed(() => timeRangePlan(store.state, days.value, Date.now()))
 
 const statsList = computed(() => items.value.map((it) => timeItemStats(store.state, it, Date.now())))
@@ -220,6 +214,14 @@ function openLog(itemId = '') {
 
 .ov-sub {
   margin: 0;
+}
+
+.chart-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13.5px;
+  font-weight: 800;
 }
 
 .chart-card {
@@ -334,6 +336,21 @@ function openLog(itemId = '') {
 .t-gap.extra {
   color: var(--accent-deep);
   background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.t-gap.warn-warn {
+  color: #fff;
+  background: var(--danger);
+}
+
+.t-ent {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 0 6px;
+  border-radius: 999px;
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+  flex: none;
 }
 
 .t-gap.ok {
