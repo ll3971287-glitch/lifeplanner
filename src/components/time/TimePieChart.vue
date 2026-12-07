@@ -45,7 +45,10 @@
           </span>
         </span>
         <span class="share-min muted">{{ fmtMinutes(s.actualMin) }}</span>
-        <span class="share-pct" :class="{ full: s.ratio >= 1 }">{{ Math.round(s.ratio * 100) }}%</span>
+        <span class="share-pct" :class="{ full: s.ratio >= 1, over: pctOf(s) > 100 && s.item.entertainment }">
+          {{ pctOf(s) }}%
+        </span>
+        <span v-if="pctOf(s) > 100" class="share-over">已超 {{ fmtMinutes(s.actualMin - s.targetMin) }}</span>
       </li>
       <li v-if="!plan.length" class="muted empty">这段时间还没有数据</li>
     </ul>
@@ -66,6 +69,12 @@ const SIZE = 200
 const R = 80
 const CX = SIZE / 2
 const CY = SIZE / 2
+
+// 完成度百分比（不封顶，超时可 >100%）
+function pctOf(s) {
+  if (!s.targetMin) return s.actualMin > 0 ? 100 : 0
+  return Math.round((s.actualMin / s.targetMin) * 100)
+}
 
 const totalTarget = computed(() => (props.plan || []).reduce((a, s) => a + (s.targetMin || s.actualMin || 0), 0))
 const totalActual = computed(() => (props.plan || []).reduce((a, s) => a + (s.actualMin || 0), 0))
@@ -188,6 +197,20 @@ const segments = computed(() => {
 
 .share-pct.full {
   color: var(--success);
+}
+
+.share-pct.over {
+  color: #fff;
+  background: var(--danger);
+  padding: 0 6px;
+  border-radius: 999px;
+}
+
+.share-over {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--danger);
+  flex: none;
 }
 
 .dot {
