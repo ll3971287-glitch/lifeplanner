@@ -103,6 +103,10 @@ watch(
 const f = computed(() => store.focusState)
 
 const title = computed(() => {
+  if (f.value.timeItemId) {
+    const it = store.state.timeItems.find((x) => x.id === f.value.timeItemId)
+    if (it) return `计时：${it.icon} ${it.name}（计入时间板块）`
+  }
   if (f.value.targetType === 'checkin') {
     const c = store.state.checkins.find((x) => x.id === f.value.targetId)
     return c ? `专注：${c.name}（打卡）` : '专注打卡'
