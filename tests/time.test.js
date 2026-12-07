@@ -309,8 +309,8 @@ describe('时间板块：饼图按目标分块', () => {
 })
 
 describe('时间板块：娱乐事项与超时显示', () => {
-  it('娱乐事项超时给出警示标志；饼图下方正常显示 >100% 与「已超」', async () => {
-    const fun = store.addTimeItem({ name: '刷剧', icon: '📺', color: '#F97316', minMin: 60, entertainment: true })
+  it('列表行上的「娱乐」按钮可一键标记/取消；娱乐超时给出警示', async () => {
+    const fun = store.addTimeItem({ name: '刷剧', icon: '📺', color: '#F97316', minMin: 60 })
     store.addTimeLog({ itemId: fun.id, minutes: 90 })
 
     const st = timeItemStats(store.state, fun, today0())
@@ -318,9 +318,19 @@ describe('时间板块：娱乐事项与超时显示', () => {
 
     const w = mount(TimeView)
     await nextTick()
-    // 行上有「娱乐」标记和超时警示
-    const row = w.findAll('.t-item').find((r) => r.text().includes('刷剧'))
-    expect(row.find('.t-ent').text()).toBe('娱乐')
+    // 未标记时也显示「娱乐」按钮（虚线、置灰），但还没有警示
+    let row = w.findAll('.t-item').find((r) => r.text().includes('刷剧'))
+    const entBtn = row.find('.t-ent')
+    expect(entBtn.text()).toBe('娱乐')
+    expect(entBtn.classes()).not.toContain('on')
+    expect(row.text()).not.toContain('娱乐超时')
+
+    // 点一下标记为娱乐 → 出现 ⚠ 娱乐超时
+    await entBtn.trigger('click')
+    await nextTick()
+    expect(store.state.timeItems[0].entertainment).toBe(true)
+    row = w.findAll('.t-item').find((r) => r.text().includes('刷剧'))
+    expect(row.find('.t-ent').classes()).toContain('on')
     expect(row.text()).toContain('⚠ 娱乐超时')
     expect(row.text()).toContain('已超 30 分钟')
 
@@ -339,7 +349,8 @@ describe('时间板块：娱乐事项与超时显示', () => {
     await nextTick()
     const row = w.findAll('.t-item').find((r) => r.text().includes('学习'))
     expect(row.text()).not.toContain('娱乐超时')
-    expect(row.find('.t-ent').exists()).toBe(false)
+    // 未标记时按钮仍在，只是未点亮
+    expect(row.find('.t-ent').classes()).not.toContain('on')
     expect(row.text()).toContain('已超 15 分钟')
     expect(w.findComponent(TimePieChart).find('.share-list').text()).toContain('125%')
     w.unmount()
