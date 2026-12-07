@@ -73,6 +73,27 @@
           @create="createAtDay"
         />
       </section>
+      <!-- 时间板块（今日时长 + 各事项进度） -->
+      <section v-if="timeItems.length" class="card h-card" :style="cardStyle('timeBoard')">
+        <div class="h-head">
+          <div class="row gap4 head-left">
+            <button type="button" class="drag-handle" aria-label="拖动调整顺序" @pointerdown.stop="dragStart('timeBoard', $event)">
+              <Icon name="grip" :size="14" />
+            </button>
+            <h2 class="h-title"><Icon name="timer" :size="15" /> 时间 <span class="muted mini">今天 {{ fmtMinutes(timeTodayTotal) }}</span></h2>
+          </div>
+          <button type="button" class="more-btn muted" @click="router.push('/time')">时间板块 ›</button>
+        </div>
+        <div class="time-home-list">
+          <div v-for="it in timeItems" :key="it.id" class="th-row">
+            <span class="th-icon">{{ it.icon }}</span>
+            <span class="th-name">{{ it.name }}</span>
+            <span class="th-min" :class="timeStat(it).state">{{ fmtMinutes(timeStat(it).min) }}</span>
+            <span class="th-flag" :class="timeStat(it).state">{{ timeFlag(it) }}</span>
+          </div>
+        </div>
+      </section>
+
 
       <!-- 未来蓝图：进行中 + 临近期望 -->
       <section v-if="homeBlueprints.length" class="card h-card" :style="cardStyle('blueprints')">
@@ -356,9 +377,12 @@ import {
   foodAlerts as collectFoodAlerts,
   reviewsFor,
   PRIORITY_WEIGHT,
+  timeDayTotals,
+  timeItemStats,
 } from '../selectors.js'
 import { BLUEPRINT_STATUS, dimColor } from '../blueprintMeta.js'
 import { catMeta as catMetaOf } from '../projectMeta.js'
+import { fmtMinutes } from '../timeMeta.js'
 import { daysUntilBirthday, genderColor } from '../relationMeta.js'
 import { catColor as mediaCatColor, statusLabel as mediaStatusLabel, progressInfo as mediaProgressInfo } from '../mediaMeta.js'
 import { foodLevel, leftText as foodLeftText, placeLabel as foodPlaceLabel } from '../foodMeta.js'
@@ -389,7 +413,7 @@ const timer = setInterval(() => {
   nowTs.value = Date.now()
 }, 60000)
 
-const DEFAULT_CARD_ORDER = ['todayTodos', 'weekCalendar', 'blueprints', 'relations', 'projects', 'focus', 'checkins', 'food', 'media', 'dueSoon', 'reviews']
+const DEFAULT_CARD_ORDER = ['todayTodos', 'weekCalendar', 'timeBoard', 'blueprints', 'relations', 'projects', 'focus', 'checkins', 'food', 'media', 'dueSoon', 'reviews']
 const homeGridRef = ref(null)
 const cardOrder = ref([...DEFAULT_CARD_ORDER])
 
@@ -516,6 +540,21 @@ const dueRange = computed(() => {
 
 // 本周 7 天（周一起）
 const homeWeekDays = computed(() => weekDaysTs(nowTs.value))
+
+// 时间板块：今日时长与各事项状态
+const timeItems = computed(() => [...(store.state.timeItems || [])].sort((a, b) => (a.order || 0) - (b.order || 0)))
+const timeToday = computed(() => timeDayTotals(store.state, nowTs.value))
+const timeTodayTotal = computed(() => timeToday.value.totalMin)
+function timeStat(it) {
+  return timeItemStats(store.state, it, nowTs.value)
+}
+function timeFlag(it) {
+  const st = timeStat(it)
+  if (st.state === 'rest') return '休息'
+  if (st.state === 'low') return `还差 ${st.gapLow} 分`
+  if (st.state === 'over') return `超 ${st.gapOver} 分`
+  return '达标'
+}
 
 function openWeekTask(todo) {
   if (todo && todo.id) drawerId.value = todo.id
@@ -1019,6 +1058,73 @@ const todayReviewDone = computed(() => reviewsFor(store.state, 'day').some((r) =
 
 .proj-row:last-child {
   border-bottom: none;
+}
+
+.time-home-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.th-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 2px;
+  font-size: 13px;
+}
+
+.th-icon {
+  width: 20px;
+  text-align: center;
+  flex: none;
+}
+
+.th-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.th-min {
+  font-weight: 800;
+  font-size: 12.5px;
+  flex: none;
+}
+
+.th-min.low {
+  color: var(--warn);
+}
+
+.th-min.over {
+  color: var(--danger);
+}
+
+.th-flag {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 0 6px;
+  border-radius: 999px;
+  color: var(--text-dim);
+  background: color-mix(in srgb, var(--line) 55%, transparent);
+  flex: none;
+}
+
+.th-flag.low {
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+}
+
+.th-flag.over {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+
+.th-flag.ok {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
 }
 
 .proj-pick {
