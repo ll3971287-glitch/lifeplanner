@@ -66,6 +66,10 @@ const router = useRouter()
 
 const groups = [
   {
+    label: '时间',
+    items: [{ label: '时间板块', to: '/time', icon: 'timer' }],
+  },
+  {
     label: '规划',
     items: [
       { label: '未来蓝图', to: '/blueprints', icon: 'flag' },
