@@ -17,7 +17,6 @@
       <p class="muted mini ov-sub">
         {{ items.length }} 个事项 · 今日达标 {{ okCount }} 项
         <template v-if="needsCount"> · 未达标 {{ needsCount }} 项</template>
-        <template v-if="overCount"> · 超出 {{ overCount }} 项</template>
       </p>
     </section>
 
@@ -52,18 +51,25 @@
               <div class="row gap6 t-meta">
                 <span class="t-min" :class="stat(it).state">{{ fmtMinutes(stat(it).min) }}</span>
                 <span v-if="stat(it).state === 'low'" class="t-gap warn">还差 {{ fmtMinutes(stat(it).gapLow) }}</span>
-                <span v-else-if="stat(it).state === 'over'" class="t-gap over">超出 {{ fmtMinutes(stat(it).gapOver) }}</span>
                 <span v-else-if="stat(it).state === 'rest'" class="t-gap muted">今天休息</span>
                 <span v-else class="t-gap ok">达标</span>
-                <span v-if="rangeOf(it)" class="muted mini">要求 {{ rangeOf(it) }}</span>
+                <span v-if="stat(it).extra" class="t-gap extra">已超 {{ fmtMinutes(stat(it).extra) }}</span>
+                <span v-if="it.minMin" class="muted mini">最低 {{ it.minMin }} 分钟</span>
               </div>
             </div>
           </div>
           <div class="t-acts">
-            <button type="button" class="q-btn" title="减少 15 分钟" @click="quick(it, -15)">−15</button>
-            <button type="button" class="q-btn" title="增加 15 分钟" @click="quick(it, 15)">+15</button>
-            <button type="button" class="q-btn" title="增加 30 分钟" @click="quick(it, 30)">+30</button>
-            <button type="button" class="q-btn" title="增加 60 分钟" @click="quick(it, 60)">+60</button>
+            <button type="button" class="q-btn" title="按右侧分钟数减少" @click="quick(it, -Math.abs(stepMin))">−</button>
+            <input
+              v-model.number="stepMin"
+              class="step-input"
+              type="number"
+              min="1"
+              step="5"
+              title="自定义增减的分钟数"
+              @change="clampStep"
+            />
+            <button type="button" class="q-btn" title="按左侧分钟数增加" @click="quick(it, Math.abs(stepMin))">＋</button>
           </div>
         </div>
       </div>
@@ -115,7 +121,7 @@ const plan = computed(() => timeRangePlan(store.state, days.value, Date.now()))
 const statsList = computed(() => items.value.map((it) => timeItemStats(store.state, it, Date.now())))
 const okCount = computed(() => statsList.value.filter((s) => s.state === 'ok').length)
 const needsCount = computed(() => statsList.value.filter((s) => s.state === 'low').length)
-const overCount = computed(() => statsList.value.filter((s) => s.state === 'over').length)
+
 
 // 每个事项的区块用各自的颜色区分
 function itemStyle(it) {
@@ -129,16 +135,14 @@ function stat(it) {
   return timeItemStats(store.state, it, Date.now())
 }
 
-function rangeOf(it) {
-  const low = it.minMin || 0
-  const high = it.maxMin || 0
-  if (!low && !high) return ''
-  if (low && high) return `${low}–${high} 分钟`
-  if (low) return `最低 ${low} 分钟`
-  return `最高 ${high} 分钟`
+// 自定义增减的分钟数（默认 15）
+const stepMin = ref(15)
+function clampStep() {
+  stepMin.value = Math.max(1, Math.round(Number(stepMin.value) || 1))
 }
 
 function quick(it, delta) {
+  clampStep()
   if (delta < 0) {
     const cur = stat(it).min
     const use = Math.min(cur, -delta)
@@ -311,10 +315,6 @@ function openLog(itemId = '') {
   color: var(--warn);
 }
 
-.t-min.over {
-  color: var(--danger);
-}
-
 .t-min.rest {
   color: var(--text-dim);
 }
@@ -331,9 +331,9 @@ function openLog(itemId = '') {
   background: color-mix(in srgb, var(--warn) 14%, transparent);
 }
 
-.t-gap.over {
-  color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 12%, transparent);
+.t-gap.extra {
+  color: var(--accent-deep);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 .t-gap.ok {
@@ -350,6 +350,18 @@ function openLog(itemId = '') {
   display: flex;
   gap: 4px;
   flex: none;
+}
+
+.step-input {
+  width: 46px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 2px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--text);
 }
 
 .q-btn {
