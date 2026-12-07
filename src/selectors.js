@@ -819,20 +819,19 @@ export function timeDayTotals(state, dayTs) {
   return { totalMin, byItem }
 }
 
-// 单事项在某天的状态：{ min, allowed, gapLow, gapOver, state }
+// 单事项在某天的状态：{ min, allowed, gapLow, extra, state }
+// 只有「最低时长」，没有上限（可以超时）；超出只作为提示信息，状态仍为达标
 export function timeItemStats(state, item, dayTs) {
   const { byItem } = timeDayTotals(state, dayTs)
   const min = byItem[item.id] || 0
   const allowed = allowedOnDay(item, startOfDayTs(dayTs))
   const low = Number(item.minMin) || 0
-  const high = Number(item.maxMin) || 0
   const gapLow = allowed && low > 0 ? Math.max(0, low - min) : 0
-  const gapOver = allowed && high > 0 ? Math.max(0, min - high) : 0
+  const extra = allowed && low > 0 ? Math.max(0, min - low) : 0
   let st = 'ok'
   if (!allowed) st = 'rest'
   else if (gapLow > 0) st = 'low'
-  else if (gapOver > 0) st = 'over'
-  return { min, allowed, gapLow, gapOver, state: st }
+  return { min, allowed, gapLow, extra, state: st }
 }
 
 // 最近 days 天（含今天）的逐日序列：[{ day, totalMin, byItem }]
