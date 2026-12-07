@@ -213,10 +213,10 @@ describe('导航框架', () => {
     w.unmount()
   })
 
-  it('router 注册 18 条路由', () => {
+  it('router 注册 19 条路由', () => {
     const names = realRouter.getRoutes().map((r) => r.name)
-    expect(names).toHaveLength(18)
-    for (const n of ['home', 'todos', 'projects', 'project-detail', 'calendar', 'checkins', 'checkin-detail', 'focus', 'tags', 'tag-detail', 'reviews', 'blueprints', 'relations', 'goals', 'media', 'food', 'shop', 'settings']) {
+    expect(names).toHaveLength(19)
+    for (const n of ['home', 'todos', 'projects', 'project-detail', 'calendar', 'checkins', 'checkin-detail', 'focus', 'tags', 'tag-detail', 'reviews', 'blueprints', 'relations', 'goals', 'media', 'food', 'shop', 'time', 'settings']) {
       expect(names).toContain(n)
     }
   })
