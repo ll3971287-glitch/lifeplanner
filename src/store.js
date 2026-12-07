@@ -79,7 +79,7 @@ const REWARD_PATCH_KEYS = [
   'conditionText', 'unlockFrom', 'unlockUntil', 'order',
 ]
 const OTHER_BUDGET_PATCH_KEYS = ['name', 'amount', 'note', 'timeHint', 'order']
-const TIME_ITEM_PATCH_KEYS = ['name', 'icon', 'color', 'freq', 'minMin', 'maxMin', 'order']
+const TIME_ITEM_PATCH_KEYS = ['name', 'icon', 'color', 'freq', 'minMin', 'order']
 const TIME_FREQS = ['daily', 'alternate', 'free']
 const MEDIA_PATCH_KEYS = [
   'category', 'status', 'title', 'creator', 'coverUrl', 'startDate', 'endDate', 'rating', 'tags',
@@ -1364,7 +1364,7 @@ export function createStore({ dbImpl = db, now = () => Date.now() } = {}) {
   }
 
   // ---------- 时间板块 ----------
-  function addTimeItem({ name, icon = '⏱', color = '#0EA5E9', freq = 'daily', minMin = 0, maxMin = 0 } = {}) {
+  function addTimeItem({ name, icon = '⏱', color = '#0EA5E9', freq = 'daily', minMin = 0 } = {}) {
     const item = {
       id: uid(),
       name,
@@ -1372,7 +1372,6 @@ export function createStore({ dbImpl = db, now = () => Date.now() } = {}) {
       color: color || '#0EA5E9',
       freq: TIME_FREQS.includes(freq) ? freq : 'daily',
       minMin: Math.max(0, Math.round(Number(minMin) || 0)),
-      maxMin: Math.max(0, Math.round(Number(maxMin) || 0)),
       order: state.timeItems.length,
       createdAt: now(),
     }
@@ -1387,7 +1386,6 @@ export function createStore({ dbImpl = db, now = () => Date.now() } = {}) {
     patch(item, p, TIME_ITEM_PATCH_KEYS)
     if ('freq' in p) item.freq = TIME_FREQS.includes(p.freq) ? p.freq : 'daily'
     if ('minMin' in p) item.minMin = Math.max(0, Math.round(Number(p.minMin) || 0))
-    if ('maxMin' in p) item.maxMin = Math.max(0, Math.round(Number(p.maxMin) || 0))
     scheduleSave()
     return item
   }
