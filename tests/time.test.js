@@ -28,32 +28,33 @@ afterEach(() => {
 const today0 = () => startOfDayTs(Date.now())
 
 function addItem(patch = {}) {
-  return store.addTimeItem({ name: '健身', icon: '🏋️', color: '#22C55E', minMin: 30, maxMin: 60, ...patch })
+  return store.addTimeItem({ name: '健身', icon: '🏋️', color: '#22C55E', minMin: 30, ...patch })
 }
 
 describe('时间板块：事项与规则', () => {
   it('新增事项带默认值与规则字段', () => {
     const it = addItem()
-    expect(it).toMatchObject({ name: '健身', icon: '🏋️', color: '#22C55E', freq: 'daily', minMin: 30, maxMin: 60 })
+    expect(it).toMatchObject({ name: '健身', icon: '🏋️', color: '#22C55E', freq: 'daily', minMin: 30 })
+    expect(it.maxMin).toBeUndefined()
     expect(store.state.timeItems).toHaveLength(1)
     // 非法频率回退为每天
     store.updateTimeItem(it.id, { freq: 'oops' })
     expect(store.state.timeItems[0].freq).toBe('daily')
   })
 
-  it('最低/最高：不足提示还差，超出提示超出，达到区间算达标', () => {
-    const it = addItem({ minMin: 30, maxMin: 60 })
+  it('只有最低时长：不足提示还差，达到即达标，超出只是提示（不限上限）', () => {
+    const it = addItem({ minMin: 30 })
     const d = today0()
 
     expect(timeItemStats(store.state, it, d)).toMatchObject({ state: 'low', min: 0, gapLow: 30 })
     store.addTimeLog({ itemId: it.id, minutes: 20, at: d + 12 * 3600000 })
     expect(timeItemStats(store.state, it, d)).toMatchObject({ state: 'low', gapLow: 10 })
 
-    store.addTimeLog({ itemId: it.id, minutes: 20, at: d + 13 * 3600000 })
-    expect(timeItemStats(store.state, it, d)).toMatchObject({ state: 'ok', min: 40, gapLow: 0, gapOver: 0 })
+    store.addTimeLog({ itemId: it.id, minutes: 10, at: d + 13 * 3600000 })
+    expect(timeItemStats(store.state, it, d)).toMatchObject({ state: 'ok', min: 30, gapLow: 0, extra: 0 })
 
-    store.addTimeLog({ itemId: it.id, minutes: 30, at: d + 14 * 3600000 })
-    expect(timeItemStats(store.state, it, d)).toMatchObject({ state: 'over', min: 70, gapOver: 10 })
+    store.addTimeLog({ itemId: it.id, minutes: 40, at: d + 14 * 3600000 })
+    expect(timeItemStats(store.state, it, d)).toMatchObject({ state: 'ok', min: 70, extra: 40 })
   })
 
   it('隔一天：以创建日为第 0 天单双日交替；不限则每天可记且不要求', () => {
@@ -67,7 +68,7 @@ describe('时间板块：事项与规则', () => {
     const nextDay = base + DAY_MS
     expect(timeItemStats(store.state, alt, nextDay)).toMatchObject({ state: 'rest', allowed: false })
 
-    const free = addItem({ name: '随手记', freq: 'free', minMin: 0, maxMin: 0 })
+    const free = addItem({ name: '随手记', freq: 'free', minMin: 0 })
     expect(timeItemStats(store.state, free, base)).toMatchObject({ state: 'ok' })
   })
 
@@ -113,8 +114,8 @@ describe('时间板块：记录与统计', () => {
   })
 
   it('最近 N 天序列与占比：条数与总时长正确，占比合计 100', () => {
-    const a = addItem({ name: '学习', minMin: 0, maxMin: 0 })
-    const b = addItem({ name: '健身', minMin: 0, maxMin: 0 })
+    const a = addItem({ name: '学习', minMin: 0 })
+    const b = addItem({ name: '健身', minMin: 0 })
     const d = today0()
     store.addTimeLog({ itemId: a.id, minutes: 90, at: d + 9 * 3600000 })
     store.addTimeLog({ itemId: b.id, minutes: 30, at: d + 18 * 3600000 })
@@ -166,12 +167,14 @@ describe('时间板块：页面与图表', () => {
     expect(w.text()).toContain('健身')
     expect(w.text()).toContain('还差 30 分钟')
 
-    // 快捷 +30
-    await w.findAll('.q-btn').find((b) => b.text() === '+30').trigger('click')
+    // 自定义增减：把分钟改成 40，再点「＋」
+    const step = w.find('.step-input')
+    await step.setValue(40)
+    await w.findAll('.q-btn').find((b) => b.text() === '＋').trigger('click')
     await nextTick()
     expect(store.state.timeLogs).toHaveLength(1)
     expect(store.state.timeLogs[0].itemId).toBe(it.id)
-    expect(store.state.timeLogs[0].minutes).toBe(30)
+    expect(store.state.timeLogs[0].minutes).toBe(40)
 
     // 达标后提示达标
     expect(w.text()).toContain('达标')
@@ -179,7 +182,7 @@ describe('时间板块：页面与图表', () => {
   })
 
   it('默认进入即定位到饼状图 + 1 天；可切换条状图', async () => {
-    const a = addItem({ name: '学习', minMin: 0, maxMin: 0 })
+    const a = addItem({ name: '学习', minMin: 0 })
     store.addTimeLog({ itemId: a.id, minutes: 60 })
     const w = mount(TimeView)
     await nextTick()
@@ -223,17 +226,17 @@ describe('时间板块：页面与图表', () => {
     const freqSeg = [...panel.querySelectorAll('.seg-item')].find((s) => s.textContent === '隔一天')
     freqSeg.click()
     await nextTick()
-    // 最低/最高
+    // 只有最低时长（没有最高）
+    expect(panel.textContent).not.toContain('最高时长')
     const nums = [...panel.querySelectorAll('input[type="number"]')]
+    expect(nums).toHaveLength(1)
     nums[0].value = '20'
     nums[0].dispatchEvent(new Event('input'))
-    nums[1].value = '45'
-    nums[1].dispatchEvent(new Event('input'))
     await nextTick()
     ;[...panel.querySelectorAll('button')].find((b) => b.textContent.includes('保存')).click()
     await nextTick()
     const saved = store.state.timeItems[0]
-    expect(saved).toMatchObject({ name: '弹钢琴', freq: 'alternate', minMin: 20, maxMin: 45 })
+    expect(saved).toMatchObject({ name: '弹钢琴', freq: 'alternate', minMin: 20 })
     w.unmount()
   })
 })
@@ -263,7 +266,7 @@ describe('时间板块：持久化', () => {
 
 describe('时间板块：饼图按目标分块', () => {
   it('设定 60 分钟目标：板块按目标占比，已完成部分实色、未完成部分淡色', async () => {
-    const it = addItem({ name: '学习', color: '#0EA5E9', minMin: 60, maxMin: 0 })
+    const it = addItem({ name: '学习', color: '#0EA5E9', minMin: 60 })
     store.addTimeLog({ itemId: it.id, minutes: 30 })
 
     const w = mount(TimeView)
@@ -275,15 +278,15 @@ describe('时间板块：饼图按目标分块', () => {
     expect(pie.findAll('.slice-fill')).toHaveLength(1)
     // 图例：目标 1 小时、完成 30 分钟、完成度 50%
     const legend = pie.find('.share-list').text()
-    expect(legend).toContain('目标 1 小时')
+    expect(legend).toContain('最低 1 小时')
     expect(legend).toContain('30 分钟')
     expect(legend).toContain('50%')
     w.unmount()
   })
 
   it('timeRangePlan：多天按「要求天数×最低时长」计算目标，隔天只算一半', () => {
-    const daily = addItem({ name: '每天学', minMin: 60, maxMin: 0 })
-    const alt = addItem({ name: '隔天钢琴', minMin: 30, famax: 0, maxMin: 0, freq: 'alternate' })
+    const daily = addItem({ name: '每天学', minMin: 60 })
+    const alt = addItem({ name: '隔天钢琴', minMin: 30, freq: 'alternate' })
     const d = today0()
     store.addTimeLog({ itemId: daily.id, minutes: 120, at: d + 9 * 3600000 })
 
@@ -301,13 +304,13 @@ describe('时间板块：饼图按目标分块', () => {
   })
 
   it('没有目标的事项按实际时长占一块（整块实色）', async () => {
-    const it = addItem({ name: '随手记', minMin: 0, maxMin: 0 })
+    const it = addItem({ name: '随手记', minMin: 0 })
     store.addTimeLog({ itemId: it.id, minutes: 45 })
     const w = mount(TimeView)
     await nextTick()
     const pie = w.findComponent(TimePieChart)
     expect(pie.findAll('.slice-base')).toHaveLength(1)
-    expect(pie.find('.share-list').text()).toContain('无目标')
+    expect(pie.find('.share-list').text()).toContain('无最低要求')
     w.unmount()
   })
 })
