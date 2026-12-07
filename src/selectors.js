@@ -831,7 +831,9 @@ export function timeItemStats(state, item, dayTs) {
   let st = 'ok'
   if (!allowed) st = 'rest'
   else if (gapLow > 0) st = 'low'
-  return { min, allowed, gapLow, extra, state: st }
+  // pct：相对最低时长的完成度（不封顶，超时可 >100）
+  const pct = low > 0 ? Math.round((min / low) * 100) : min > 0 ? 100 : 0
+  return { min, allowed, gapLow, extra, pct, state: st }
 }
 
 // 最近 days 天（含今天）的逐日序列：[{ day, totalMin, byItem }]
