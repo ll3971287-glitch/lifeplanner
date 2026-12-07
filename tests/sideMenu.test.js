@@ -31,6 +31,7 @@ async function mountMenu(path = '/') {
       { path: '/media', name: 'media', component: { template: '<div/>' } },
       { path: '/food', name: 'food', component: { template: '<div/>' } },
       { path: '/shop', name: 'shop', component: { template: '<div/>' } },
+      { path: '/time', name: 'time', component: { template: '<div/>' } },
       { path: '/settings', name: 'settings', component: { template: '<div/>' } },
     ],
   })
@@ -88,6 +89,17 @@ describe('左侧滑出菜单', () => {
     itemByText('食物储存').click()
     await flushPromises()
     expect(router.currentRoute.value.path).toBe('/food')
+    w.unmount()
+  })
+
+  it('点击「时间板块」进入时间页', async () => {
+    const { w, router } = await mountMenu('/todos')
+    await nextTick()
+    expect(document.body.textContent).toContain('时间')
+    itemByText('时间板块').click()
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/time')
+    expect(sideMenuState.open).toBe(false)
     w.unmount()
   })
 
