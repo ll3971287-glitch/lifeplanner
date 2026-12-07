@@ -31,7 +31,7 @@
       </template>
 
       <text v-if="segments.length" :x="SIZE / 2" :y="SIZE - 6" class="axis-label" text-anchor="middle">
-        共 {{ days }} 天 · 目标 {{ fmtMinutes(totalTarget) }} · 已做 {{ fmtMinutes(totalActual) }}
+        共 {{ days }} 天 · 最低 {{ fmtMinutes(totalTarget) }} · 已做 {{ fmtMinutes(totalActual) }}
       </text>
     </svg>
 
@@ -41,7 +41,7 @@
         <span class="share-name">
           {{ s.item.icon }} {{ s.item.name }}
           <span class="share-target muted">
-            {{ s.targetMin ? `目标 ${fmtMinutes(s.targetMin)}` : '无目标' }}
+            {{ s.targetMin ? `最低 ${fmtMinutes(s.targetMin)}` : '无最低要求' }}
           </span>
         </span>
         <span class="share-min muted">{{ fmtMinutes(s.actualMin) }}</span>
@@ -102,7 +102,7 @@ const segments = computed(() => {
       d: arcPath(angle, sweep),
       fillD: fillSweep > 0.0005 ? arcPath(angle, fillSweep) : '',
       color: s.item.color,
-      title: `${s.item.name}：目标 ${fmtMinutes(s.targetMin || 0)}，已完成 ${fmtMinutes(s.actualMin)}（${Math.round((s.ratio || 0) * 100)}%）`,
+      title: `${s.item.name}：最低 ${fmtMinutes(s.targetMin || 0)}，已完成 ${fmtMinutes(s.actualMin)}（${Math.round((s.ratio || 0) * 100)}%）`,
     })
     angle += sweep
   })
