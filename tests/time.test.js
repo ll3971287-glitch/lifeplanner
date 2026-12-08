@@ -487,12 +487,12 @@ describe('时间板块：月历图', () => {
     expect(w.text()).toContain('娱乐')
     // 有格子与进度条
     expect(w.findAll('.mg-cell').length).toBeGreaterThanOrEqual(28)
-    // 每格上下两半：上半非娱乐、下半娱乐
-    expect(w.findAll('.mg-fill.non').length).toBeGreaterThanOrEqual(28)
-    expect(w.findAll('.mg-fill.ent').length).toBeGreaterThanOrEqual(28)
+    // 每格颜色铺满：上半非娱乐、下半娱乐（背景层）
+    expect(w.findAll('.mg-bg.non').length).toBeGreaterThanOrEqual(28)
+    expect(w.findAll('.mg-bg.ent').length).toBeGreaterThanOrEqual(28)
     // 今天那格：非娱乐 100% → --fill 100%
     const todayCell = w.findAll('.mg-cell').find((c) => c.classes().includes('today'))
-    expect(todayCell.find('.mg-fill.non').attributes('style')).toContain('--fill: 100%')
+    expect(todayCell.find('.mg-bg.non').attributes('style')).toContain('--fill: 100%')
     // 切到上个月
     await w.find('.nav-btn').trigger('click')
     await nextTick()
