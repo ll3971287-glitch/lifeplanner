@@ -87,6 +87,9 @@
         <button v-if="isOverdue" type="button" class="btn btn-outline btn-sm" @click="completeBackdated">
           <Icon name="checkCircle" :size="14" /> 补完成（记到昨天）
         </button>
+        <button v-if="timeLogTarget" type="button" class="btn btn-outline btn-sm" @click="quickLogTime">
+          <Icon name="timer" :size="14" /> +{{ quickLogMinutes }} 分钟 → {{ timeLogTarget.name }}
+        </button>
         <button v-if="canDelay" type="button" class="btn btn-outline btn-sm" @click="delayOpen = true">
           <Icon name="clock" :size="14" /> 调整推迟
         </button>
@@ -153,6 +156,19 @@ const timeLogTarget = computed(() =>
     ? store.state.timeItems.find((i) => i.id === todo.value.timeItemId) || null
     : null
 )
+
+// 快捷把配置的分钟数加到时间事项（不需要完成任务也能记）
+const quickLogMinutes = computed(() => {
+  const m = Number(todo.value && todo.value.timeMinutes) || 0
+  return m > 0 ? m : 15
+})
+
+function quickLogTime() {
+  if (!todo.value || !timeLogTarget.value) return
+  const minutes = quickLogMinutes.value
+  store.addTimeLog({ itemId: timeLogTarget.value.id, minutes, at: Date.now(), source: 'manual' })
+  showToast(`已记录 ${minutes} 分钟到「${timeLogTarget.value.name}」`)
+}
 
 const linkedProjects = computed(() =>
   todo.value && Array.isArray(todo.value.projectLinks)
