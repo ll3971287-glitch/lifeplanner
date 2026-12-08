@@ -188,7 +188,9 @@ describe('时间板块：页面与图表', () => {
     await nextTick()
     expect(store.state.timeLogs).toHaveLength(1)
     expect(store.state.timeLogs[0]).toMatchObject({ itemId: it.id, minutes: 40 })
-    expect(w.text()).toContain('已超 10 分钟')
+    // 非娱乐事项超额 → 显示「额外完成」
+    expect(w.text()).toContain('额外完成 10 分钟')
+    expect(w.text()).not.toContain('已超 10 分钟')
 
     await w.findAll('.q-btn').find((b) => b.text() === '−').trigger('click')
     await nextTick()
@@ -282,8 +284,8 @@ describe('时间板块：娱乐事项与超时显示', () => {
     expect(store.state.timeItems[0].entertainment).toBe(true)
     row = w.findAll('.t-item').find((r) => r.text().includes('刷剧'))
     expect(row.find('.t-ent').classes()).toContain('on')
-    expect(row.text()).toContain('⚠ 娱乐超时')
     expect(row.text()).toContain('已超 30 分钟')
+    expect(row.text()).not.toContain('额外完成')
 
     // 饼图图例：>100% 与「已超」
     const legend = w.findComponent(TimePieChart).find('.share-list').text()
@@ -292,16 +294,20 @@ describe('时间板块：娱乐事项与超时显示', () => {
     w.unmount()
   })
 
-  it('非娱乐事项超时不出现警示，但仍显示 >100%', async () => {
+  it('非娱乐事项超额显示「额外完成」，不出娱乐警示，但仍 >100%', async () => {
     const it = store.addTimeItem({ name: '学习', icon: '📚', color: '#0EA5E9', minMin: 60 })
     store.addTimeLog({ itemId: it.id, minutes: 75 })
     const w = mount(TimeView)
     await nextTick()
     const row = w.findAll('.t-item').find((r) => r.text().includes('学习'))
+    expect(row.text()).toContain('额外完成 15 分钟')
+    expect(row.text()).not.toContain('已超')
     expect(row.text()).not.toContain('娱乐超时')
     expect(row.find('.t-ent').classes()).not.toContain('on')
-    expect(row.text()).toContain('已超 15 分钟')
-    expect(w.findComponent(TimePieChart).find('.share-list').text()).toContain('125%')
+    const legend = w.findComponent(TimePieChart).find('.share-list').text()
+    expect(legend).toContain('125%')
+    expect(legend).toContain('额外完成 15 分钟')
+    expect(legend).not.toContain('已超')
     w.unmount()
   })
 })
