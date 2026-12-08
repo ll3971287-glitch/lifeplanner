@@ -23,18 +23,16 @@
         :class="{ future: c.future, today: c.day === todayTs }"
       >
         <span class="mg-date">{{ c.date }}</span>
-        <span class="mg-bars">
+        <span class="mg-halves">
           <span
-            v-if="c.nonEntPct != null"
-            class="mg-bar non"
-            :title="`非娱乐 ${c.nonEntPct}%`"
-            :style="{ '--fill': c.nonEntPct + '%' }"
+            class="mg-fill non"
+            :title="`非娱乐 ${c.nonEntPct == null ? '无要求' : c.nonEntPct + '%'}`"
+            :style="{ '--fill': (c.nonEntPct == null ? 0 : c.nonEntPct) + '%' }"
           />
           <span
-            v-if="c.entPct != null"
-            class="mg-bar ent"
-            :title="`娱乐 ${c.entPct}%`"
-            :style="{ '--fill': c.entPct + '%' }"
+            class="mg-fill ent"
+            :title="`娱乐 ${c.entPct == null ? '无要求' : c.entPct + '%'}`"
+            :style="{ '--fill': (c.entPct == null ? 0 : c.entPct) + '%' }"
           />
         </span>
         <span class="mg-pct" :class="{ empty: c.pct == null }">{{ c.pct == null ? '—' : c.pct + '%' }}</span>
@@ -42,8 +40,9 @@
     </div>
 
     <div class="mg-legend">
-      <span class="lg-item"><i class="lg-swatch non" /> 非娱乐</span>
-      <span class="lg-item"><i class="lg-swatch ent" /> 娱乐</span>
+      <span class="lg-item"><i class="lg-swatch non" /> 上半：非娱乐</span>
+      <span class="lg-item"><i class="lg-swatch ent" /> 下半：娱乐</span>
+      <span class="lg-item"><i class="lg-swatch dim" /> 深色＝已完成</span>
     </div>
 
     <div class="mg-total">
@@ -117,7 +116,7 @@ const todayTs = computed(() => startOfDayTs(Date.now()))
 }
 
 .mg-cell {
-  min-height: 46px;
+  min-height: 50px;
   border-radius: 8px;
   border: 1px solid var(--line);
   background: var(--card);
@@ -148,31 +147,44 @@ const todayTs = computed(() => startOfDayTs(Date.now()))
   color: var(--text-dim);
 }
 
-.mg-bars {
+/* 一个格子由一条线分成上下两半：上半非娱乐、下半娱乐 */
+.mg-halves {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  border-radius: 4px;
+  overflow: hidden;
 }
 
-/* 用背景色渐变表现完成度（--fill 控制填充比例） */
-.mg-bar {
-  height: 4px;
-  border-radius: 999px;
+.mg-fill {
+  flex: 1;
+  min-height: 0;
+  /* 深色 = 已完成，浅色 = 未完成（与饼图同一套深浅逻辑） */
   background: linear-gradient(
     to right,
-    var(--c) 0,
-    var(--c) var(--fill),
-    color-mix(in srgb, var(--line) 70%, transparent) var(--fill),
-    color-mix(in srgb, var(--line) 70%, transparent) 100%
+    var(--c-deep) 0,
+    var(--c-deep) var(--fill),
+    var(--c-light) var(--fill),
+    var(--c-light) 100%
   );
 }
 
-.mg-bar.non {
-  --c: var(--primary-deep);
+/* 上下两半之间的分割线 */
+.mg-fill.ent {
+  border-top: 1px solid color-mix(in srgb, var(--card) 70%, transparent);
 }
 
-.mg-bar.ent {
-  --c: var(--warn);
+/* 非娱乐：跟随主题主色 */
+.mg-fill.non {
+  --c-deep: var(--primary-deep);
+  --c-light: color-mix(in srgb, var(--primary-deep) 22%, var(--card));
+}
+
+/* 娱乐：跟随主题警示色 */
+.mg-fill.ent {
+  --c-deep: var(--warn);
+  --c-light: color-mix(in srgb, var(--warn) 20%, var(--card));
 }
 
 .mg-pct {
@@ -203,10 +215,14 @@ const todayTs = computed(() => startOfDayTs(Date.now()))
 }
 
 .lg-swatch {
-  width: 10px;
-  height: 4px;
-  border-radius: 999px;
+  width: 12px;
+  height: 6px;
+  border-radius: 2px;
   display: inline-block;
+}
+
+.lg-swatch.dim {
+  background: linear-gradient(to right, var(--text-dim) 0 50%, var(--line) 50% 100%);
 }
 
 .lg-swatch.non {
