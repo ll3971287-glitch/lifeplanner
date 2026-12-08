@@ -38,6 +38,21 @@
         </button>
       </div>
 
+      <!-- 已归档（折叠，可恢复） -->
+      <div v-if="archivedItems.length" class="arch-box">
+        <button type="button" class="arch-head" @click="archOpen = !archOpen">
+          <span>已归档（{{ archivedItems.length }}）</span>
+          <Icon :name="archOpen ? 'chevronDown' : 'chevronRight'" :size="14" />
+        </button>
+        <div v-if="archOpen" class="arch-list">
+          <div v-for="it in archivedItems" :key="it.id" class="arch-row">
+            <span class="t-icon" :style="{ background: it.color + '22', color: it.color }">{{ it.icon }}</span>
+            <span class="t-name">{{ it.name }}</span>
+            <button type="button" class="btn btn-outline btn-sm" @click="restoreItem(it)">恢复</button>
+          </div>
+        </div>
+      </div>
+
       <div v-if="items.length" class="item-list">
         <div v-for="it in items" :key="it.id" class="t-item" :style="itemStyle(it)">
           <div class="t-main" @click="openEdit(it)">
@@ -59,7 +74,7 @@
               <div class="row gap6 t-meta">
                 <span class="t-min" :class="stat(it).state">{{ fmtMinutes(stat(it).min) }}</span>
                 <span v-if="stat(it).state === 'low'" class="t-gap warn">还差 {{ fmtMinutes(stat(it).gapLow) }}</span>
-                <span v-else-if="stat(it).state === 'rest'" class="t-gap muted">今天休息</span>
+                <span v-else-if="stat(it).state === 'rest'" class="t-gap muted">{{ restText(it) }}</span>
                 <span v-else class="t-gap ok">达标</span>
                 <span v-if="stat(it).extra" class="t-gap" :class="it.entertainment ? 'warn-warn' : 'extra'">
                   {{ it.entertainment ? '已超' : '额外完成' }} {{ fmtMinutes(stat(it).extra) }}
@@ -106,6 +121,7 @@ import TimeLogModal from '../components/time/TimeLogModal.vue'
 import { store } from '../store.js'
 import { timeDayTotals, timeRangePlan, timeItemStats } from '../selectors.js'
 import { freqLabel, fmtMinutes } from '../timeMeta.js'
+import { fmtDate } from '../utils/date.js'
 import { showToast } from '../ui.js'
 
 // 进入即定位到「1 天」
@@ -117,7 +133,23 @@ const dayOptions = [
   { label: '30 天', value: 30 },
 ]
 
-const items = computed(() => [...(store.state.timeItems || [])].sort((a, b) => (a.order || 0) - (b.order || 0)))
+const allItems = computed(() => [...(store.state.timeItems || [])].sort((a, b) => (a.order || 0) - (b.order || 0)))
+const items = computed(() => allItems.value.filter((it) => it.status !== 'archived'))
+const archivedItems = computed(() => allItems.value.filter((it) => it.status === 'archived'))
+const archOpen = ref(false)
+
+function restoreItem(it) {
+  store.updateTimeItem(it.id, { status: 'doing' })
+  showToast(`已恢复「${it.name}」`)
+}
+
+// 「休息」原因：已搁置 / 未到开始时间 / 隔天不要求
+function restText(it) {
+  const st = stat(it)
+  if (st.restReason === 'paused') return '已搁置'
+  if (st.restReason === 'notStarted') return `${fmtDate(it.startedAt)} 开始`
+  return '今天休息'
+}
 const today = computed(() => timeDayTotals(store.state, Date.now()))
 const plan = computed(() => timeRangePlan(store.state, days.value, Date.now()))
 
@@ -260,6 +292,39 @@ function openLog(itemId = '') {
 .sec-title {
   margin: 0;
   font-size: 15px;
+}
+
+.arch-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.arch-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-dim);
+  padding: 4px 2px;
+}
+
+.arch-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.arch-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--line) 22%, transparent);
+  opacity: 0.85;
 }
 
 .item-list {
