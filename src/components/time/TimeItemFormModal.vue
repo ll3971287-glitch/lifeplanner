@@ -39,6 +39,17 @@
       </div>
 
       <div class="field">
+        <span class="field-label">开始时间（可空 = 立即开始）</span>
+        <input type="date" class="input" :value="dateStr(form.startedAt)" @change="form.startedAt = $event.target.value ? parseDateStr($event.target.value) : null" />
+        <p class="muted mini">设了未来日期时，这一天之前不算要求。</p>
+      </div>
+
+      <div class="field">
+        <span class="field-label">状态</span>
+        <SegControl v-model="form.status" :options="statusOptions" />
+      </div>
+
+      <div class="field">
         <span class="field-label">频率</span>
         <SegControl v-model="form.freq" :options="freqOptions" />
         <p class="muted mini">{{ freqHint }}</p>
@@ -73,6 +84,7 @@ import SegControl from '../ui/SegControl.vue'
 import Switch from '../ui/Switch.vue'
 import { store } from '../../store.js'
 import { TIME_FREQ_OPTIONS, TIME_ICON_CHOICES, TIME_COLOR_CHOICES } from '../../timeMeta.js'
+import { fmtDate, parseDateStr } from '../../utils/date.js'
 import { showToast } from '../../ui.js'
 
 const props = defineProps({
@@ -84,8 +96,13 @@ const emit = defineEmits(['close', 'saved'])
 const icons = TIME_ICON_CHOICES
 const colors = TIME_COLOR_CHOICES
 const freqOptions = TIME_FREQ_OPTIONS
+const statusOptions = [
+  { label: '正在进行', value: 'doing' },
+  { label: '暂时搁置', value: 'paused' },
+  { label: '归档', value: 'archived' },
+]
 
-const empty = () => ({ name: '', icon: '🏋️', color: '#0EA5E9', freq: 'daily', minMin: 0, entertainment: false })
+const empty = () => ({ name: '', icon: '🏋️', color: '#0EA5E9', freq: 'daily', minMin: 0, entertainment: false, status: 'doing', startedAt: null })
 const form = reactive(empty())
 
 watch(
@@ -100,6 +117,8 @@ watch(
       form.freq = props.item.freq || 'daily'
       form.minMin = props.item.minMin || 0
       form.entertainment = !!props.item.entertainment
+      form.status = props.item.status || 'doing'
+      form.startedAt = props.item.startedAt == null ? null : props.item.startedAt
     }
   },
   { immediate: true }
@@ -111,6 +130,10 @@ const freqHint = computed(() => {
   return '每天：每天都适用最低时长'
 })
 
+function dateStr(ts) {
+  return ts == null ? '' : fmtDate(ts)
+}
+
 function save() {
   if (!form.name.trim()) return
   const payload = {
@@ -120,6 +143,8 @@ function save() {
     freq: form.freq,
     minMin: Math.max(0, Math.round(Number(form.minMin) || 0)),
     entertainment: !!form.entertainment,
+    status: form.status,
+    startedAt: form.startedAt,
   }
   if (props.item) store.updateTimeItem(props.item.id, payload)
   else store.addTimeItem(payload)
