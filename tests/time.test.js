@@ -15,6 +15,7 @@ import TimePieChart from '../src/components/time/TimePieChart.vue'
 import TimeItemFormModal from '../src/components/time/TimeItemFormModal.vue'
 import TimeLogModal from '../src/components/time/TimeLogModal.vue'
 import TodoFormModal from '../src/components/todo/TodoFormModal.vue'
+import TaskDrawer from '../src/components/todo/TaskDrawer.vue'
 import { startOfDayTs, DAY_MS } from '../src/utils/date.js'
 
 beforeEach(() => {
@@ -413,6 +414,35 @@ describe('任务完成后自动记时间', () => {
     const saved = store.state.todos.find((x) => x.title === '阅读')
     expect(saved.timeItemId).toBe(it.id)
     expect(saved.timeMinutes).toBe(45)
+    w.unmount()
+  })
+})
+
+describe('任务抽屉：快捷加时间按钮', () => {
+  it('配置了时间事项的任务，抽屉里可直接把分钟数加到该事项', async () => {
+    const it = store.addTimeItem({ name: '学习', minMin: 0 })
+    const t = store.addTodo({ title: '读论文', timeItemId: it.id, timeMinutes: 25 })
+    const w = mount(TaskDrawer, { props: { open: true, todoId: t.id } })
+    await nextTick()
+    const panel = document.querySelector('.drawer-panel')
+    const btn = [...panel.querySelectorAll('button')].find((b) => b.textContent.includes('+25 分钟'))
+    expect(btn).toBeTruthy()
+    btn.click()
+    await nextTick()
+    expect(store.state.timeLogs).toHaveLength(1)
+    expect(store.state.timeLogs[0]).toMatchObject({ itemId: it.id, minutes: 25 })
+    expect(timeDayTotals(store.state, Date.now()).totalMin).toBe(25)
+    // 任务本身没被完成
+    expect(store.state.todos.find((x) => x.id === t.id).completed).toBe(false)
+    w.unmount()
+  })
+
+  it('没配置时间事项时不显示快捷按钮', async () => {
+    const t = store.addTodo({ title: '普通任务' })
+    const w = mount(TaskDrawer, { props: { open: true, todoId: t.id } })
+    await nextTick()
+    const panel = document.querySelector('.drawer-panel')
+    expect(panel.textContent).not.toContain('分钟 →')
     w.unmount()
   })
 })
