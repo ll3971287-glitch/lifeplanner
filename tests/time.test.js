@@ -14,6 +14,7 @@ import TimeView from '../src/views/TimeView.vue'
 import TimePieChart from '../src/components/time/TimePieChart.vue'
 import TimeItemFormModal from '../src/components/time/TimeItemFormModal.vue'
 import TimeLogModal from '../src/components/time/TimeLogModal.vue'
+import TodoFormModal from '../src/components/todo/TodoFormModal.vue'
 import { startOfDayTs, DAY_MS } from '../src/utils/date.js'
 
 beforeEach(() => {
@@ -353,6 +354,65 @@ describe('时间板块：娱乐事项与超时显示', () => {
     expect(row.find('.t-ent').classes()).not.toContain('on')
     expect(row.text()).toContain('已超 15 分钟')
     expect(w.findComponent(TimePieChart).find('.share-list').text()).toContain('125%')
+    w.unmount()
+  })
+})
+
+describe('任务完成后自动记时间', () => {
+  it('完成后把自定义分钟数记入所选时间事项；取消完成会撤销', () => {
+    const it = store.addTimeItem({ name: '学习', minMin: 0 })
+    const t = store.addTodo({ title: '背单词', timeItemId: it.id, timeMinutes: 20 })
+
+    store.toggleTodo(t.id, true)
+    expect(store.state.timeLogs).toHaveLength(1)
+    expect(store.state.timeLogs[0]).toMatchObject({ itemId: it.id, minutes: 20 })
+    expect(timeDayTotals(store.state, Date.now()).totalMin).toBe(20)
+
+    // 取消完成 → 撤销这笔记录
+    store.toggleTodo(t.id, false)
+    expect(store.state.timeLogs).toHaveLength(0)
+    expect(timeDayTotals(store.state, Date.now()).totalMin).toBe(0)
+
+    // 再次完成 → 重新记一笔
+    store.toggleTodo(t.id, true)
+    expect(store.state.timeLogs).toHaveLength(1)
+  })
+
+  it('没配置时间事项或分钟数时不记时间', () => {
+    const it = store.addTimeItem({ name: '学习' })
+    const a = store.addTodo({ title: '无配置任务' })
+    const b = store.addTodo({ title: '分钟为0', timeItemId: it.id, timeMinutes: 0 })
+    store.toggleTodo(a.id, true)
+    store.toggleTodo(b.id, true)
+    expect(store.state.timeLogs).toHaveLength(0)
+  })
+
+  it('删除时间事项会清掉任务上的配置', () => {
+    const it = store.addTimeItem({ name: '学习' })
+    const t = store.addTodo({ title: '任务', timeItemId: it.id, timeMinutes: 30 })
+    store.deleteTimeItem(it.id)
+    const saved = store.state.todos.find((x) => x.id === t.id)
+    expect(saved.timeItemId).toBeNull()
+    expect(saved.timeMinutes).toBe(0)
+    store.toggleTodo(t.id, true)
+    expect(store.state.timeLogs).toHaveLength(0)
+  })
+
+  it('任务表单可设置「完成后记录时间」并回显', async () => {
+    const it = store.addTimeItem({ name: '学习', icon: '📚' })
+    const w = mount(TodoFormModal)
+    await nextTick()
+    expect(w.text()).toContain('完成后记录时间')
+    await w.find('input.input').setValue('阅读')
+    const timeSel = w.findAll('select').find((el) => el.text().includes('不记录'))
+    await timeSel.setValue(it.id)
+    const minutesInput = w.findAll('input[type="number"]').find((i) => (i.attributes('placeholder') || '').includes('分钟'))
+    await minutesInput.setValue(45)
+    await nextTick()
+    await w.find('.btn-primary').trigger('click')
+    const saved = store.state.todos.find((x) => x.title === '阅读')
+    expect(saved.timeItemId).toBe(it.id)
+    expect(saved.timeMinutes).toBe(45)
     w.unmount()
   })
 })
