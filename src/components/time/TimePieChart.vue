@@ -48,7 +48,9 @@
         <span class="share-pct" :class="{ full: s.ratio >= 1, over: pctOf(s) > 100 && s.item.entertainment }">
           {{ pctOf(s) }}%
         </span>
-        <span v-if="pctOf(s) > 100" class="share-over">已超 {{ fmtMinutes(s.actualMin - s.targetMin) }}</span>
+        <span v-if="pctOf(s) > 100" class="share-over" :class="{ over: s.item.entertainment }">
+          {{ s.item.entertainment ? '已超' : '额外完成' }} {{ fmtMinutes(s.actualMin - s.targetMin) }}
+        </span>
       </li>
       <li v-if="!plan.length" class="muted empty">这段时间还没有数据</li>
     </ul>
@@ -209,8 +211,12 @@ const segments = computed(() => {
 .share-over {
   font-size: 11px;
   font-weight: 700;
-  color: var(--danger);
+  color: var(--success);
   flex: none;
+}
+
+.share-over.over {
+  color: var(--danger);
 }
 
 .dot {
