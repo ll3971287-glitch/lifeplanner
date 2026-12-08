@@ -45,6 +45,10 @@
             <button v-for="b in bpChips" :key="b.id" type="button" class="bp-chip" @click="goBlueprints">{{ b.title }}</button>
           </dd>
         </div>
+        <div v-if="timeLogTarget" class="meta-row">
+          <dt>完成后记时间</dt>
+          <dd>{{ timeLogTarget.name }} · {{ todo.timeMinutes }} 分钟</dd>
+        </div>
         <div v-if="note" class="meta-row">
           <dt>备注</dt>
           <dd class="note-text">{{ note }}</dd>
@@ -144,6 +148,12 @@ const router = useRouter()
 
 const todo = computed(() => store.state.todos.find((t) => t.id === props.todoId) || null)
 const parentTodo = computed(() => (todo.value && todo.value.parentId ? store.state.todos.find((t) => t.id === todo.value.parentId) || null : null))
+const timeLogTarget = computed(() =>
+  todo.value && todo.value.timeItemId
+    ? store.state.timeItems.find((i) => i.id === todo.value.timeItemId) || null
+    : null
+)
+
 const linkedProjects = computed(() =>
   todo.value && Array.isArray(todo.value.projectLinks)
     ? todo.value.projectLinks.map((id) => store.state.projects.find((p) => p.id === id)).filter(Boolean)
