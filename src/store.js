@@ -79,7 +79,8 @@ const REWARD_PATCH_KEYS = [
   'conditionText', 'unlockFrom', 'unlockUntil', 'order',
 ]
 const OTHER_BUDGET_PATCH_KEYS = ['name', 'amount', 'note', 'timeHint', 'order']
-const TIME_ITEM_PATCH_KEYS = ['name', 'icon', 'color', 'freq', 'minMin', 'entertainment', 'order']
+const TIME_ITEM_PATCH_KEYS = ['name', 'icon', 'color', 'freq', 'minMin', 'entertainment', 'status', 'startedAt', 'order']
+const TIME_ITEM_STATUS = ['doing', 'paused', 'archived']
 const TIME_FREQS = ['daily', 'alternate', 'free']
 const MEDIA_PATCH_KEYS = [
   'category', 'status', 'title', 'creator', 'coverUrl', 'startDate', 'endDate', 'rating', 'tags',
@@ -1376,7 +1377,7 @@ export function createStore({ dbImpl = db, now = () => Date.now() } = {}) {
   }
 
   // ---------- 时间板块 ----------
-  function addTimeItem({ name, icon = '⏱', color = '#0EA5E9', freq = 'daily', minMin = 0, entertainment = false } = {}) {
+  function addTimeItem({ name, icon = '⏱', color = '#0EA5E9', freq = 'daily', minMin = 0, entertainment = false, status = 'doing', startedAt = null } = {}) {
     const item = {
       id: uid(),
       name,
@@ -1386,6 +1387,9 @@ export function createStore({ dbImpl = db, now = () => Date.now() } = {}) {
       minMin: Math.max(0, Math.round(Number(minMin) || 0)),
       // 娱乐事项：超时（超过最低时长）时给出警示
       entertainment: !!entertainment,
+      // 状态：正在进行 / 暂时搁置 / 归档；开始时间可空（空=立即开始）
+      status: TIME_ITEM_STATUS.includes(status) ? status : 'doing',
+      startedAt: startedAt == null ? null : Number(startedAt),
       order: state.timeItems.length,
       createdAt: now(),
     }
@@ -1401,6 +1405,8 @@ export function createStore({ dbImpl = db, now = () => Date.now() } = {}) {
     if ('freq' in p) item.freq = TIME_FREQS.includes(p.freq) ? p.freq : 'daily'
     if ('minMin' in p) item.minMin = Math.max(0, Math.round(Number(p.minMin) || 0))
     if ('entertainment' in p) item.entertainment = !!p.entertainment
+    if ('status' in p) item.status = TIME_ITEM_STATUS.includes(p.status) ? p.status : 'doing'
+    if ('startedAt' in p) item.startedAt = p.startedAt == null ? null : Number(p.startedAt)
     scheduleSave()
     return item
   }
