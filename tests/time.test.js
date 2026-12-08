@@ -8,6 +8,8 @@ import {
   timeRangeSeries,
   timeRangeShare,
   timeRangePlan,
+  timeDayRatio,
+  timeMonthMatrix,
 } from '../src/selectors.js'
 import { fmtMinutes, allowedOnDay } from '../src/timeMeta.js'
 import TimeView from '../src/views/TimeView.vue'
@@ -428,6 +430,68 @@ describe('时间事项：开始时间与三种状态', () => {
     const saved = store.state.timeItems[0]
     expect(saved.status).toBe('paused')
     expect(startOfDayTs(saved.startedAt)).toBe(new Date(2026, 11, 1).getTime())
+    w.unmount()
+  })
+})
+
+describe('时间板块：月历图', () => {
+  it('每天按娱乐/非娱乐分别统计完成度（单日封顶 100%）', () => {
+    const d = today0()
+    const study = store.addTimeItem({ name: '学习', minMin: 60 }) // 非娱乐
+    const game = store.addTimeItem({ name: '游戏', minMin: 60, entertainment: true }) // 娱乐
+    store.addTimeLog({ itemId: study.id, minutes: 60, at: d + 9 * 3600000 })
+    store.addTimeLog({ itemId: game.id, minutes: 30, at: d + 20 * 3600000 })
+
+    const r = timeDayRatio(store.state, d)
+    expect(r.nonEntPct).toBe(100)
+    expect(r.entPct).toBe(50)
+    expect(r.pct).toBe(75) // (60 + 30) / 120
+
+    // 超额不超 100%（分母封顶）
+    store.addTimeLog({ itemId: game.id, minutes: 90, at: d + 21 * 3600000 })
+    expect(timeDayRatio(store.state, d).entPct).toBe(100)
+  })
+
+  it('月历矩阵：格子数 = 当月天数，未来日期标记，月总计截至今天', () => {
+    const now = new Date()
+    const d = today0()
+    const study = store.addTimeItem({ name: '学习', minMin: 60 })
+    store.addTimeLog({ itemId: study.id, minutes: 30, at: d + 9 * 3600000 })
+
+    const m = timeMonthMatrix(store.state, now.getFullYear(), now.getMonth(), Date.now())
+    expect(m.cells).toHaveLength(new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate())
+    expect(m.cells[0].date).toBe(1)
+    expect(m.firstWeekday).toBeGreaterThanOrEqual(0)
+    expect(m.firstWeekday).toBeLessThan(7)
+    // 今天之后的日期标为未来
+    const future = m.cells.filter((c) => c.future)
+    future.forEach((c) => expect(c.day).toBeGreaterThan(d))
+    // 今天的完成度：30/60 = 50%
+    const todayCell = m.cells.find((c) => c.day === d)
+    expect(todayCell.nonEntPct).toBe(50)
+    expect(todayCell.pct).toBe(50)
+    // 月总计不含未来日期：分母只算到今天
+    expect(m.totals.pct).toBeGreaterThanOrEqual(0)
+    expect(m.totals.pct).toBeLessThanOrEqual(100)
+  })
+
+  it('页面上渲染月历图与本月总完成度', async () => {
+    const d = today0()
+    const study = store.addTimeItem({ name: '学习', minMin: 60 })
+    store.addTimeLog({ itemId: study.id, minutes: 60, at: d + 9 * 3600000 })
+    const w = mount(TimeView)
+    await nextTick()
+    expect(w.text()).toContain('月历图')
+    expect(w.text()).toContain('本月总完成度')
+    expect(w.text()).toContain('非娱乐')
+    expect(w.text()).toContain('娱乐')
+    // 有格子与进度条
+    expect(w.findAll('.mg-cell').length).toBeGreaterThanOrEqual(28)
+    expect(w.findAll('.mg-bar.non').length).toBeGreaterThan(0)
+    // 切到上个月
+    await w.find('.nav-btn').trigger('click')
+    await nextTick()
+    expect(w.text()).toContain('月历图')
     w.unmount()
   })
 })
