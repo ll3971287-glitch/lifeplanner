@@ -824,7 +824,13 @@ export function timeDayTotals(state, dayTs) {
 export function timeItemStats(state, item, dayTs) {
   const { byItem } = timeDayTotals(state, dayTs)
   const min = byItem[item.id] || 0
-  const allowed = allowedOnDay(item, startOfDayTs(dayTs))
+  const day = startOfDayTs(dayTs)
+  // 归档 / 搁置 / 未到开始时间 → 当天不要求
+  let restReason = ''
+  if (item.status === 'archived') restReason = 'archived'
+  else if (item.status === 'paused') restReason = 'paused'
+  else if (item.startedAt != null && day < startOfDayTs(item.startedAt)) restReason = 'notStarted'
+  const allowed = !restReason && allowedOnDay(item, day)
   const low = Number(item.minMin) || 0
   const gapLow = allowed && low > 0 ? Math.max(0, low - min) : 0
   const extra = allowed && low > 0 ? Math.max(0, min - low) : 0
@@ -833,7 +839,7 @@ export function timeItemStats(state, item, dayTs) {
   else if (gapLow > 0) st = 'low'
   // pct：相对最低时长的完成度（不封顶，超时可 >100）
   const pct = low > 0 ? Math.round((min / low) * 100) : min > 0 ? 100 : 0
-  return { min, allowed, gapLow, extra, pct, state: st }
+  return { min, allowed, gapLow, extra, pct, restReason, state: st }
 }
 
 // 最近 days 天（含今天）的逐日序列：[{ day, totalMin, byItem }]
@@ -858,6 +864,7 @@ export function timeRangePlan(state, days = 1, nowTs = Date.now()) {
   }
   const out = []
   for (const item of state.timeItems || []) {
+    if (item.status === 'archived') continue
     const actualMin = actual[item.id] || 0
     // 周期内「要求的日子」天数（隔一天只算一半）
     let needDays = 0
