@@ -61,8 +61,9 @@
                 <span v-if="stat(it).state === 'low'" class="t-gap warn">还差 {{ fmtMinutes(stat(it).gapLow) }}</span>
                 <span v-else-if="stat(it).state === 'rest'" class="t-gap muted">今天休息</span>
                 <span v-else class="t-gap ok">达标</span>
-                <span v-if="stat(it).extra" class="t-gap extra">已超 {{ fmtMinutes(stat(it).extra) }}</span>
-                <span v-if="it.entertainment && stat(it).extra" class="t-gap warn-warn">⚠ 娱乐超时</span>
+                <span v-if="stat(it).extra" class="t-gap" :class="it.entertainment ? 'warn-warn' : 'extra'">
+                  {{ it.entertainment ? '已超' : '额外完成' }} {{ fmtMinutes(stat(it).extra) }}
+                </span>
                 <span v-if="it.minMin" class="muted mini">最低 {{ it.minMin }} 分钟</span>
               </div>
             </div>
@@ -348,8 +349,8 @@ function openLog(itemId = '') {
 }
 
 .t-gap.extra {
-  color: var(--accent-deep);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
 }
 
 .t-gap.warn-warn {
