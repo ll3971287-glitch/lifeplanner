@@ -369,3 +369,65 @@ describe('时间板块：持久化', () => {
     expect(store.state.timeLogs).toHaveLength(1)
   })
 })
+
+describe('时间事项：开始时间与三种状态', () => {
+  it('开始时间在未来时不算要求；到日期后才开始要求', () => {
+    const d = today0()
+    const it = store.addTimeItem({ name: '晨跑', minMin: 30, startedAt: d + 3 * DAY_MS })
+    expect(timeItemStats(store.state, it, d)).toMatchObject({ state: 'rest', restReason: 'notStarted' })
+    expect(timeItemStats(store.state, it, d + 3 * DAY_MS)).toMatchObject({ state: 'low', restReason: '' })
+  })
+
+  it('搁置：显示为已搁置、不算要求；归档：不进列表与饼图，可恢复', async () => {
+    const d = today0()
+    const paused = store.addTimeItem({ name: '弹琴', minMin: 30, status: 'paused' })
+    expect(timeItemStats(store.state, paused, d)).toMatchObject({ state: 'rest', restReason: 'paused' })
+
+    const archived = store.addTimeItem({ name: '已停的事', minMin: 30, status: 'archived' })
+    store.addTimeLog({ itemId: archived.id, minutes: 30 })
+
+    const w = mount(TimeView)
+    await nextTick()
+    // 搁置的显示「已搁置」，归档的不在主列表
+    const pausedRow = w.findAll('.t-item').find((r) => r.text().includes('弹琴'))
+    expect(pausedRow.text()).toContain('已搁置')
+    expect(w.findAll('.t-item').some((r) => r.text().includes('已停的事'))).toBe(false)
+    // 归档桶里能恢复
+    expect(w.text()).toContain('已归档（1）')
+    await w.find('.arch-head').trigger('click')
+    await nextTick()
+    await w.find('.arch-row .btn-outline').trigger('click')
+    await nextTick()
+    expect(store.state.timeItems.find((x) => x.id === archived.id).status).toBe('doing')
+    expect(w.findAll('.t-item').some((r) => r.text().includes('已停的事'))).toBe(true)
+    w.unmount()
+
+    // 归档事项不进饼图统计
+    store.updateTimeItem(archived.id, { status: 'archived' })
+    const plan = timeRangePlan(store.state, 1, d + 12 * 3600000)
+    expect(plan.some((x) => x.item.id === archived.id)).toBe(false)
+  })
+
+  it('表单里可设置开始时间与状态', async () => {
+    const w = mount(TimeItemFormModal, { props: { open: true } })
+    await nextTick()
+    const panel = document.body.querySelector('.modal-panel')
+    const nameInput = panel.querySelector('input')
+    nameInput.value = '读书'
+    nameInput.dispatchEvent(new Event('input'))
+    // 状态切到「暂时搁置」
+    ;[...panel.querySelectorAll('.seg-item')].find((s) => s.textContent === '暂时搁置').click()
+    await nextTick()
+    // 开始时间
+    const dateInput = panel.querySelector('input[type="date"]')
+    dateInput.value = '2026-12-01'
+    dateInput.dispatchEvent(new Event('change'))
+    await nextTick()
+    ;[...panel.querySelectorAll('button')].find((b) => b.textContent.includes('保存')).click()
+    await nextTick()
+    const saved = store.state.timeItems[0]
+    expect(saved.status).toBe('paused')
+    expect(startOfDayTs(saved.startedAt)).toBe(new Date(2026, 11, 1).getTime())
+    w.unmount()
+  })
+})
