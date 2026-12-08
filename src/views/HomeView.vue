@@ -548,7 +548,9 @@ const dueRange = computed(() => {
 const homeWeekDays = computed(() => weekDaysTs(nowTs.value))
 
 // 时间板块：今日时长与各事项状态
-const timeItems = computed(() => [...(store.state.timeItems || [])].sort((a, b) => (a.order || 0) - (b.order || 0)))
+const timeItems = computed(() =>
+  [...(store.state.timeItems || [])].filter((it) => it.status !== 'archived').sort((a, b) => (a.order || 0) - (b.order || 0))
+)
 const timeToday = computed(() => timeDayTotals(store.state, nowTs.value))
 const timeTodayTotal = computed(() => timeToday.value.totalMin)
 function timeStat(it) {
