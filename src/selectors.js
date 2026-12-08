@@ -903,3 +903,96 @@ export function timeRangeShare(state, days = 7, nowTs = Date.now()) {
     .filter((x) => x.minutes > 0)
     .sort((a, b) => b.minutes - a.minutes)
 }
+
+// 某天的完成度（娱乐 / 非娱乐分开统计，单日封顶 100%）
+export function timeDayRatio(state, dayTs, nowTs = Date.now()) {
+  const day = startOfDayTs(dayTs)
+  const { byItem } = timeDayTotals(state, day)
+  const acc = {
+    nonEnt: { reqMin: 0, doneMin: 0 },
+    ent: { reqMin: 0, doneMin: 0 },
+  }
+  for (const item of state.timeItems || []) {
+    if (item.status === 'archived') continue
+    const min = Number(item.minMin) || 0
+    if (!min) continue
+    // 当天不要求的（搁置 / 未开始 / 隔天不要求）不计入分母
+    if (item.status === 'paused') continue
+    if (item.startedAt != null && day < startOfDayTs(item.startedAt)) continue
+    if (!allowedOnDay(item, day)) continue
+    const bucket = item.entertainment ? acc.ent : acc.nonEnt
+    const actual = byItem[item.id] || 0
+    bucket.reqMin += min
+    bucket.doneMin += Math.min(actual, min)
+  }
+  const pct = (b) => (b.reqMin > 0 ? Math.round((b.doneMin / b.reqMin) * 100) : null)
+  const totalReq = acc.nonEnt.reqMin + acc.ent.reqMin
+  const totalDone = acc.nonEnt.doneMin + acc.ent.doneMin
+  return {
+    day,
+    nonEntPct: pct(acc.nonEnt),
+    entPct: pct(acc.ent),
+    pct: totalReq > 0 ? Math.round((totalDone / totalReq) * 100) : null,
+    reqMin: totalReq,
+  }
+}
+
+// 月历矩阵：每天（含娱乐/非娱乐完成度）+ 该月总计（截至今天）
+export function timeMonthMatrix(state, year, month, nowTs = Date.now()) {
+  const daysInMonth = new Date(year, month + 1, 0).getDate()
+  // 周一为一周第一天
+  const firstWeekday = (new Date(year, month, 1).getDay() + 6) % 7
+  const today = startOfDayTs(nowTs)
+  const cells = []
+  let sumReq = 0
+  let sumDoneNon = 0
+  let sumDoneEnt = 0
+  let sumReqNon = 0
+  let sumReqEnt = 0
+
+  for (let d = 1; d <= daysInMonth; d += 1) {
+    const day = new Date(year, month, d).getTime()
+    const ratio = timeDayRatio(state, day, nowTs)
+    cells.push({
+      day,
+      date: d,
+      future: day > today,
+      pct: ratio.pct,
+      nonEntPct: ratio.nonEntPct,
+      entPct: ratio.entPct,
+    })
+    // 月总计：只统计已经过去的天（含今天）
+    if (day > today) continue
+    sumReq += ratio.reqMin
+    const { byItem } = timeDayTotals(state, day)
+    for (const item of state.timeItems || []) {
+      if (item.status === 'archived' || item.status === 'paused') continue
+      const min = Number(item.minMin) || 0
+      if (!min) continue
+      if (item.startedAt != null && startOfDayTs(item.startedAt) > day) continue
+      if (!allowedOnDay(item, day)) continue
+      const done = Math.min(byItem[item.id] || 0, min)
+      if (item.entertainment) {
+        sumReqEnt += min
+        sumDoneEnt += done
+      } else {
+        sumReqNon += min
+        sumDoneNon += done
+      }
+    }
+  }
+
+  const pctOf = (done, req) => (req > 0 ? Math.round((done / req) * 100) : null)
+  return {
+    year,
+    month,
+    firstWeekday,
+    cells,
+    totals: {
+      pct: sumReq > 0 ? Math.round(((sumDoneNon + sumDoneEnt) / sumReq) * 100) : null,
+      nonEntPct: pctOf(sumDoneNon, sumReqNon),
+      entPct: pctOf(sumDoneEnt, sumReqEnt),
+      reqMin: sumReq,
+    },
+  }
+}
