@@ -29,6 +29,15 @@
       <TimePieChart :plan="plan" :days="days" />
     </section>
 
+    <!-- 月历图：每天完成度（娱乐/非娱乐）+ 本月总完成度 -->
+    <section class="card chart-card">
+      <div class="row-between gap8 wrap">
+        <span class="chart-title"><Icon name="calendar" :size="14" /> 月历图</span>
+        <span class="muted mini">深色 = 非娱乐，橙色 = 娱乐</span>
+      </div>
+      <TimeMonthGrid :matrix="monthMatrix" @shift="shiftMonth" />
+    </section>
+
     <!-- 事项列表 -->
     <section class="card list-card">
       <div class="row-between list-head">
@@ -116,10 +125,11 @@ import Icon from '../components/ui/Icon.vue'
 import SegControl from '../components/ui/SegControl.vue'
 import EmptyState from '../components/ui/EmptyState.vue'
 import TimePieChart from '../components/time/TimePieChart.vue'
+import TimeMonthGrid from '../components/time/TimeMonthGrid.vue'
 import TimeItemFormModal from '../components/time/TimeItemFormModal.vue'
 import TimeLogModal from '../components/time/TimeLogModal.vue'
 import { store } from '../store.js'
-import { timeDayTotals, timeRangePlan, timeItemStats } from '../selectors.js'
+import { timeDayTotals, timeRangePlan, timeItemStats, timeMonthMatrix } from '../selectors.js'
 import { freqLabel, fmtMinutes } from '../timeMeta.js'
 import { fmtDate } from '../utils/date.js'
 import { showToast } from '../ui.js'
@@ -152,6 +162,14 @@ function restText(it) {
 }
 const today = computed(() => timeDayTotals(store.state, Date.now()))
 const plan = computed(() => timeRangePlan(store.state, days.value, Date.now()))
+
+// 月历图（可切换到上/下个月）
+const monthCursor = ref({ year: new Date().getFullYear(), month: new Date().getMonth() })
+const monthMatrix = computed(() => timeMonthMatrix(store.state, monthCursor.value.year, monthCursor.value.month, Date.now()))
+function shiftMonth(delta) {
+  const d = new Date(monthCursor.value.year, monthCursor.value.month + delta, 1)
+  monthCursor.value = { year: d.getFullYear(), month: d.getMonth() }
+}
 
 const statsList = computed(() => items.value.map((it) => timeItemStats(store.state, it, Date.now())))
 const okCount = computed(() => statsList.value.filter((s) => s.state === 'ok').length)
