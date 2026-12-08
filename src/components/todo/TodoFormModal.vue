@@ -40,6 +40,26 @@
       </div>
     </div>
 
+    <div v-if="store.state.timeItems.length" class="field">
+      <span class="field-label">完成后记录时间（可选）</span>
+      <div class="two-col">
+        <select v-model="form.timeItemId" class="select">
+          <option value="">不记录</option>
+          <option v-for="it in store.state.timeItems" :key="'ti' + it.id" :value="it.id">{{ it.icon }} {{ it.name }}</option>
+        </select>
+        <input
+          v-model.number="form.timeMinutes"
+          type="number"
+          min="0"
+          step="5"
+          class="input"
+          placeholder="分钟，如 20"
+          :disabled="!form.timeItemId"
+        />
+      </div>
+      <p class="muted mini">勾选完成这个任务时，自动把设定分钟数记到该时间事项；取消勾选会撤销这笔记录。</p>
+    </div>
+
     <div class="field">
       <span class="field-label">时间</span>
       <DateTimeFields v-model="form.time" />
@@ -122,6 +142,8 @@ function initForm() {
     note: props.todo ? props.todo.note : '',
     parentChoice: props.defaultParentId ? 't:' + props.defaultParentId : 'none',
     projectLinks: props.todo ? [...(props.todo.projectLinks || [])] : [],
+    timeItemId: props.todo ? props.todo.timeItemId || '' : '',
+    timeMinutes: props.todo ? props.todo.timeMinutes || 0 : 0,
     // 项目内的新任务默认继承项目标签
     tagIds: props.todo ? [...(props.todo.tagIds || [])] : [...((contextProject.value && contextProject.value.tagIds) || [])],
     recurrence: props.todo ? props.todo.recurrence : null,
@@ -240,6 +262,8 @@ function save() {
     endAt: time.endAt,
     tagIds: form.value.tagIds,
     projectLinks: [...form.value.projectLinks],
+    timeItemId: form.value.timeItemId || null,
+    timeMinutes: Math.max(0, Math.round(Number(form.value.timeMinutes) || 0)),
     priority: form.value.priority === 'none' ? null : form.value.priority,
     recurrence: time.timeType === 'none' || recurFreq.value === 'none' ? null : { freq: recurFreq.value, step: Math.max(1, recurStep.value || 1) },
   }
