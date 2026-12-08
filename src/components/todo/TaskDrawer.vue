@@ -45,10 +45,6 @@
             <button v-for="b in bpChips" :key="b.id" type="button" class="bp-chip" @click="goBlueprints">{{ b.title }}</button>
           </dd>
         </div>
-        <div v-if="timeLogTarget" class="meta-row">
-          <dt>完成后记时间</dt>
-          <dd>{{ timeLogTarget.name }} · {{ todo.timeMinutes }} 分钟</dd>
-        </div>
         <div v-if="note" class="meta-row">
           <dt>备注</dt>
           <dd class="note-text">{{ note }}</dd>
@@ -83,12 +79,22 @@
         <p v-else class="muted empty-line">还没有专注记录，开始一次番茄试试。</p>
       </section>
 
+      <section v-if="store.state.timeItems.length" class="block quick-time">
+        <h4 class="block-title">记录时间</h4>
+        <div class="row gap6 wrap qt-row">
+          <select v-model="logItemId" class="select select-sm qt-select">
+            <option value="">选择时间事项</option>
+            <option v-for="it in store.state.timeItems" :key="'ti' + it.id" :value="it.id">{{ it.icon }} {{ it.name }}</option>
+          </select>
+          <input v-model.number="logMinutes" type="number" min="1" step="5" class="input qt-input" placeholder="分钟" />
+          <button type="button" class="btn btn-primary btn-sm" :disabled="!canLogTime" @click="logTime">记录</button>
+        </div>
+        <p class="muted mini">不用完成这个任务也能记；专注结束后同样会自动记入所选时间事项。</p>
+      </section>
+
       <div class="actions">
         <button v-if="isOverdue" type="button" class="btn btn-outline btn-sm" @click="completeBackdated">
           <Icon name="checkCircle" :size="14" /> 补完成（记到昨天）
-        </button>
-        <button v-if="timeLogTarget" type="button" class="btn btn-outline btn-sm" @click="quickLogTime">
-          <Icon name="timer" :size="14" /> +{{ quickLogMinutes }} 分钟 → {{ timeLogTarget.name }}
         </button>
         <button v-if="canDelay" type="button" class="btn btn-outline btn-sm" @click="delayOpen = true">
           <Icon name="clock" :size="14" /> 调整推迟
@@ -151,23 +157,19 @@ const router = useRouter()
 
 const todo = computed(() => store.state.todos.find((t) => t.id === props.todoId) || null)
 const parentTodo = computed(() => (todo.value && todo.value.parentId ? store.state.todos.find((t) => t.id === todo.value.parentId) || null : null))
-const timeLogTarget = computed(() =>
-  todo.value && todo.value.timeItemId
-    ? store.state.timeItems.find((i) => i.id === todo.value.timeItemId) || null
-    : null
-)
 
-// 快捷把配置的分钟数加到时间事项（不需要完成任务也能记）
-const quickLogMinutes = computed(() => {
-  const m = Number(todo.value && todo.value.timeMinutes) || 0
-  return m > 0 ? m : 15
-})
+// 便捷记录时间：选事项 + 自定义分钟（与「专注自动累加」并存）
+const logItemId = ref('')
+const logMinutes = ref(30)
+const canLogTime = computed(() => !!logItemId.value && Number(logMinutes.value) > 0)
 
-function quickLogTime() {
-  if (!todo.value || !timeLogTarget.value) return
-  const minutes = quickLogMinutes.value
-  store.addTimeLog({ itemId: timeLogTarget.value.id, minutes, at: Date.now(), source: 'manual' })
-  showToast(`已记录 ${minutes} 分钟到「${timeLogTarget.value.name}」`)
+function logTime() {
+  const id = logItemId.value
+  const minutes = Math.round(Number(logMinutes.value) || 0)
+  const item = store.state.timeItems.find((i) => i.id === id)
+  if (!item || minutes <= 0) return
+  store.addTimeLog({ itemId: id, minutes, at: Date.now(), source: 'manual' })
+  showToast(`已记录 ${minutes} 分钟到「${item.name}」`)
 }
 
 const linkedProjects = computed(() =>
@@ -390,6 +392,24 @@ async function removeSub(sub) {
 
 .block {
   margin-bottom: 16px;
+}
+
+.quick-time {
+  margin-bottom: 14px;
+}
+
+.qt-row {
+  align-items: center;
+}
+
+.qt-select {
+  flex: 1;
+  min-width: 120px;
+}
+
+.qt-input {
+  width: 84px;
+  flex: none;
 }
 
 .block-title {
