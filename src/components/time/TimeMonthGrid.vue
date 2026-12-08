@@ -22,19 +22,17 @@
         class="mg-cell"
         :class="{ future: c.future, today: c.day === todayTs }"
       >
+        <span
+          class="mg-bg non"
+          :title="`非娱乐 ${c.nonEntPct == null ? '无要求' : c.nonEntPct + '%'}`"
+          :style="{ '--fill': (c.nonEntPct == null ? 0 : c.nonEntPct) + '%' }"
+        />
+        <span
+          class="mg-bg ent"
+          :title="`娱乐 ${c.entPct == null ? '无要求' : c.entPct + '%'}`"
+          :style="{ '--fill': (c.entPct == null ? 0 : c.entPct) + '%' }"
+        />
         <span class="mg-date">{{ c.date }}</span>
-        <span class="mg-halves">
-          <span
-            class="mg-fill non"
-            :title="`非娱乐 ${c.nonEntPct == null ? '无要求' : c.nonEntPct + '%'}`"
-            :style="{ '--fill': (c.nonEntPct == null ? 0 : c.nonEntPct) + '%' }"
-          />
-          <span
-            class="mg-fill ent"
-            :title="`娱乐 ${c.entPct == null ? '无要求' : c.entPct + '%'}`"
-            :style="{ '--fill': (c.entPct == null ? 0 : c.entPct) + '%' }"
-          />
-        </span>
         <span class="mg-pct" :class="{ empty: c.pct == null }">{{ c.pct == null ? '—' : c.pct + '%' }}</span>
       </div>
     </div>
@@ -116,6 +114,8 @@ const todayTs = computed(() => startOfDayTs(Date.now()))
 }
 
 .mg-cell {
+  position: relative;
+  overflow: hidden;
   min-height: 50px;
   border-radius: 8px;
   border: 1px solid var(--line);
@@ -123,6 +123,7 @@ const todayTs = computed(() => startOfDayTs(Date.now()))
   padding: 3px 4px;
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
   gap: 2px;
   min-width: 0;
 }
@@ -142,24 +143,20 @@ const todayTs = computed(() => startOfDayTs(Date.now()))
 }
 
 .mg-date {
+  position: relative;
+  z-index: 1;
   font-size: 10.5px;
   font-weight: 800;
-  color: var(--text-dim);
+  color: var(--text);
+  text-shadow: 0 1px 2px color-mix(in srgb, var(--card) 80%, transparent);
 }
 
-/* 一个格子由一条线分成上下两半：上半非娱乐、下半娱乐 */
-.mg-halves {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  border-radius: 4px;
-  overflow: hidden;
-}
-
-.mg-fill {
-  flex: 1;
-  min-height: 0;
+/* 颜色铺满整格：上半非娱乐、下半娱乐（一条线分隔），文字浮在上面 */
+.mg-bg {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 50%;
   /* 深色 = 已完成，浅色 = 未完成（与饼图同一套深浅逻辑） */
   background: linear-gradient(
     to right,
@@ -170,29 +167,30 @@ const todayTs = computed(() => startOfDayTs(Date.now()))
   );
 }
 
-/* 上下两半之间的分割线 */
-.mg-fill.ent {
-  border-top: 1px solid color-mix(in srgb, var(--card) 70%, transparent);
-}
-
-/* 非娱乐：跟随主题主色 */
-.mg-fill.non {
+.mg-bg.non {
+  top: 0;
   --c-deep: var(--primary-deep);
-  --c-light: color-mix(in srgb, var(--primary-deep) 22%, var(--card));
+  --c-light: color-mix(in srgb, var(--primary-deep) 20%, var(--card));
 }
 
-/* 娱乐：跟随主题警示色 */
-.mg-fill.ent {
+.mg-bg.ent {
+  bottom: 0;
   --c-deep: var(--warn);
-  --c-light: color-mix(in srgb, var(--warn) 20%, var(--card));
+  --c-light: color-mix(in srgb, var(--warn) 18%, var(--card));
+  border-top: 1px solid color-mix(in srgb, var(--card) 55%, var(--line));
 }
 
 .mg-pct {
-  margin-top: auto;
+  position: relative;
+  z-index: 1;
+  align-self: flex-end;
   font-size: 10.5px;
   font-weight: 800;
-  color: var(--accent-deep);
+  color: var(--text);
   text-align: right;
+  background: color-mix(in srgb, var(--card) 78%, transparent);
+  border-radius: 5px;
+  padding: 0 3px;
 }
 
 .mg-pct.empty {
