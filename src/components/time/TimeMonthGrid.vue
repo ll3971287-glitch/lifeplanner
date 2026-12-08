@@ -169,14 +169,14 @@ const todayTs = computed(() => startOfDayTs(Date.now()))
 
 .mg-bg.non {
   top: 0;
-  --c-deep: var(--primary-deep);
-  --c-light: color-mix(in srgb, var(--primary-deep) 20%, var(--card));
+  --c-deep: #4c6ef5; /* 靛蓝 */
+  --c-light: color-mix(in srgb, #4c6ef5 16%, var(--card));
 }
 
 .mg-bg.ent {
   bottom: 0;
-  --c-deep: var(--warn);
-  --c-light: color-mix(in srgb, var(--warn) 18%, var(--card));
+  --c-deep: #f59f00; /* 琥珀橙 */
+  --c-light: color-mix(in srgb, #f59f00 16%, var(--card));
   border-top: 1px solid color-mix(in srgb, var(--card) 55%, var(--line));
 }
 
@@ -224,11 +224,11 @@ const todayTs = computed(() => startOfDayTs(Date.now()))
 }
 
 .lg-swatch.non {
-  background: var(--primary-deep);
+  background: #4c6ef5;
 }
 
 .lg-swatch.ent {
-  background: var(--warn);
+  background: #f59f00;
 }
 
 .mg-total {
