@@ -558,7 +558,8 @@ function timeFlag(it) {
   const st = timeStat(it)
   if (st.state === 'rest') return '休息'
   if (st.state === 'low') return `还差 ${st.gapLow} 分`
-  return st.extra ? `已超 ${st.extra} 分` : '达标'
+  if (!st.extra) return '达标'
+  return it.entertainment ? `已超 ${st.extra} 分` : `额外 ${st.extra} 分`
 }
 
 function openWeekTask(todo) {
