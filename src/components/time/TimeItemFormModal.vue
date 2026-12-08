@@ -108,7 +108,7 @@ watch(
 const freqHint = computed(() => {
   if (form.freq === 'alternate') return '隔一天：单双日交替要求（不影响手动记录）'
   if (form.freq === 'free') return '不限：每天都可记录，但没有最低/最高要求'
-  return '每天：每天都适用最低/最高时长'
+  return '每天：每天都适用最低时长'
 })
 
 function save() {
