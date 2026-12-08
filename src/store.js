@@ -62,7 +62,7 @@ export function defaultState() {
   }
 }
 
-const TODO_PATCH_KEYS = ['title', 'note', 'timeType', 'startAt', 'endAt', 'tagIds', 'parentId', 'recurrence', 'priority', 'projectId', 'estimatedHours', 'onHome', 'snoozeUntil', 'canceled', 'canceledAt', 'fleeting', 'projectLinks', 'timeItemId', 'timeMinutes']
+const TODO_PATCH_KEYS = ['title', 'note', 'timeType', 'startAt', 'endAt', 'tagIds', 'parentId', 'recurrence', 'priority', 'projectId', 'estimatedHours', 'onHome', 'snoozeUntil', 'canceled', 'canceledAt', 'fleeting', 'projectLinks']
 const PROJECT_PATCH_KEYS = ['name', 'desc', 'totalWorkload', 'workloadUnit', 'deadline', 'tagIds', 'completed', 'completedAt', 'progressMode', 'category', 'onHome']
 const CHECKIN_PATCH_KEYS = ['name', 'unit', 'dailyTargetCount', 'fixedDurationMin', 'startDate', 'endDate', 'rule', 'countUnlimited', 'archived', 'archivedAt']
 // 最多可置顶的打卡数量
@@ -201,7 +201,7 @@ export function createStore({ dbImpl = db, now = () => Date.now() } = {}) {
   }
 
   // ---------- 待办 ----------
-  function addTodo({ title, note = '', timeType = 'none', startAt = null, endAt = null, tagIds = [], parentId = null, recurrence = null, priority = null, projectId = null, estimatedHours = 0, onHome = false, fleeting = false, projectLinks = [], timeItemId = null, timeMinutes = 0 } = {}) {
+  function addTodo({ title, note = '', timeType = 'none', startAt = null, endAt = null, tagIds = [], parentId = null, recurrence = null, priority = null, projectId = null, estimatedHours = 0, onHome = false, fleeting = false, projectLinks = [] } = {}) {
     const todo = {
       id: uid(),
       title,
@@ -223,10 +223,6 @@ export function createStore({ dbImpl = db, now = () => Date.now() } = {}) {
       snoozeUntil: null,
       fleeting: !!fleeting,
       projectLinks: Array.isArray(projectLinks) ? [...projectLinks] : [],
-      // 完成后自动记入时间板块：事项 id + 自定义分钟数
-      timeItemId: timeItemId || null,
-      timeMinutes: Math.max(0, Math.round(Number(timeMinutes) || 0)),
-      lastTimeLogId: null,
       order: state.todos.length,
       createdAt: now(),
     }
@@ -399,8 +395,6 @@ export function createStore({ dbImpl = db, now = () => Date.now() } = {}) {
       estimatedHours: t.estimatedHours || 0,
       onHome: !!t.onHome,
       projectLinks: [...(t.projectLinks || [])],
-      timeItemId: t.timeItemId || null,
-      timeMinutes: t.timeMinutes || 0,
     })
     scheduleSave()
     return copy
@@ -1414,13 +1408,6 @@ export function createStore({ dbImpl = db, now = () => Date.now() } = {}) {
   function deleteTimeItem(id) {
     state.timeItems = state.timeItems.filter((x) => x.id !== id)
     state.timeLogs = state.timeLogs.filter((l) => l.itemId !== id)
-    for (const t of state.todos) {
-      if (t.timeItemId === id) {
-        t.timeItemId = null
-        t.timeMinutes = 0
-        t.lastTimeLogId = null
-      }
-    }
     if (focusState.timeItemId === id) focusState.timeItemId = null
     scheduleSave()
   }
