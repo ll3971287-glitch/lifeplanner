@@ -22,7 +22,7 @@ export function defaultState() {
       pomodoroFocusMin: 25,
       pomodoroBreakMin: 5,
       dailyFocusGoalMin: 120,
-      navOrder: ['home', 'todos', 'checkins', 'projects', 'calendar'],
+      navOrder: ['home', 'todos', 'time', 'projects', 'calendar'],
       homeOrder: ['todayTodos', 'weekCalendar', 'timeBoard', 'blueprints', 'projects', 'focus', 'checkins', 'dueSoon', 'reviews'],
       showProjectsOnHome: true,
       showTodayTodosOnHome: true,
@@ -173,9 +173,12 @@ export function normalizeData(raw) {
       arr.splice(at, 0, 'timeBoard')
       out.settings.homeOrder = arr
     }
-    // 默认导航顺序调整：打卡移到第三位（仅当仍是默认顺序时迁移，用户自定义过的不动）
-    const LEGACY_NAV = ['home', 'todos', 'projects', 'calendar', 'checkins']
-    if (Array.isArray(out.settings.navOrder) && out.settings.navOrder.join(',') === LEGACY_NAV.join(',')) {
+    // 默认导航顺序调整：时间放到待办后面（仅当仍是旧的默认顺序时迁移，用户自定义过的不动）
+    const LEGACY_NAV = [
+      ['home', 'todos', 'projects', 'calendar', 'checkins'],
+      ['home', 'todos', 'checkins', 'projects', 'calendar'],
+    ]
+    if (Array.isArray(out.settings.navOrder) && LEGACY_NAV.some((k) => k.join(',') === out.settings.navOrder.join(','))) {
       out.settings.navOrder = [...def.settings.navOrder]
     }
   }
