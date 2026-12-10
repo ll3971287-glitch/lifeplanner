@@ -18,7 +18,7 @@ import TimeItemFormModal from '../src/components/time/TimeItemFormModal.vue'
 import TimeLogModal from '../src/components/time/TimeLogModal.vue'
 import TaskDrawer from '../src/components/todo/TaskDrawer.vue'
 import TodoFormModal from '../src/components/todo/TodoFormModal.vue'
-import { startOfDayTs, DAY_MS } from '../src/utils/date.js'
+import { startOfDayTs, DAY_MS, fmtDate } from '../src/utils/date.js'
 
 beforeEach(() => {
   store._replace(defaultState())
@@ -497,6 +497,56 @@ describe('时间板块：月历图', () => {
     await w.find('.nav-btn').trigger('click')
     await nextTick()
     expect(w.text()).toContain('月历图')
+    w.unmount()
+  })
+})
+
+describe('月历图：点击日期补记', () => {
+  it('点击过去的日期会打开补记弹层并预填该日期，保存后记到那天', async () => {
+    const it = store.addTimeItem({ name: '学习', minMin: 0 })
+    const w = mount(TimeView)
+    await nextTick()
+
+    const cells = w.findAll('.mg-cell').filter((c) => !c.classes().includes('pad'))
+    const past = cells.find((c) => !c.classes().includes('future') && !c.classes().includes('today'))
+    expect(past).toBeTruthy()
+    await past.trigger('click')
+    await nextTick()
+
+    const panel = document.body.querySelector('.modal-panel')
+    expect(panel).toBeTruthy()
+    const dateInput = panel.querySelector('input[type="date"]')
+    // 该日期 < 今天（补记）
+    expect(new Date(dateInput.value).getTime()).toBeLessThan(startOfDayTs(Date.now()))
+
+    // 选事项 + 时长 → 保存
+    const sel = panel.querySelector('select')
+    sel.value = it.id
+    sel.dispatchEvent(new Event('change'))
+    const mins = [...panel.querySelectorAll('input[type="number"]')][0]
+    mins.value = '40'
+    mins.dispatchEvent(new Event('input'))
+    await nextTick()
+    ;[...panel.querySelectorAll('button')].find((b) => b.textContent.includes('保存')).click()
+    await nextTick()
+
+    expect(store.state.timeLogs).toHaveLength(1)
+    expect(store.state.timeLogs[0].minutes).toBe(40)
+    expect(fmtDate(startOfDayTs(store.state.timeLogs[0].at))).toBe(dateInput.value)
+    w.unmount()
+  })
+
+  it('未来日期不可点击（不能补记未来）', async () => {
+    const w = mount(TimeView)
+    await nextTick()
+    const cells = w.findAll('.mg-cell').filter((c) => !c.classes().includes('pad'))
+    const future = cells.filter((c) => c.classes().includes('future'))
+    if (future.length) {
+      expect(future[0].attributes('disabled')).toBeDefined()
+      await future[0].trigger('click')
+      await nextTick()
+      expect(document.body.querySelector('.modal-panel')).toBeNull()
+    }
     w.unmount()
   })
 })
