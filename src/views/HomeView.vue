@@ -5,9 +5,9 @@
         <h1 class="greet">{{ greetText }}</h1>
         <p class="muted date-line">{{ fullDateText }}</p>
       </div>
-      <button type="button" class="time-entry" title="进入时间板块" @click="router.push('/time')">
-        <Icon name="timer" :size="15" />
-        <span>时间</span>
+      <button type="button" class="time-entry" title="进入打卡板块" @click="router.push('/checkins')">
+        <Icon name="checkCircle" :size="15" />
+        <span>打卡</span>
       </button>
     </header>
 
