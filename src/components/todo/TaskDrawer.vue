@@ -71,12 +71,25 @@
         <h4 class="block-title">专注记录（{{ sessions.length }}）</h4>
         <div v-if="sessions.length" class="session-list">
           <div v-for="s in sessions" :key="s.id" class="session-row">
-            <span class="mode-tag" :class="s.mode">{{ s.mode === 'pomodoro' ? '番茄' : '自由' }}</span>
+            <span class="mode-tag" :class="s.mode">{{ modeText(s.mode) }}</span>
             <span>{{ fmtDateTime(s.startAt) }}</span>
             <span class="muted">{{ fmtDurationMin(s.durationMin) }}</span>
           </div>
         </div>
         <p v-else class="muted empty-line">还没有专注记录，开始一次番茄试试。</p>
+        <div class="bf-row">
+          <span class="muted mini bf-label">补记专注</span>
+          <button
+            v-for="m in BACKFILL_MINS"
+            :key="'bf' + m"
+            type="button"
+            class="bf-chip"
+            :title="`补记向前 ${m} 分钟的专注`"
+            @click="backfillSession(m)"
+          >
+            ＋{{ m }}′
+          </button>
+        </div>
       </section>
 
       <section v-if="store.state.timeItems.length" class="block quick-time">
@@ -139,7 +152,7 @@ import { useRouter } from 'vue-router'
 import { store } from '../../store.js'
 import { todoChildren, todoOverdue, subtreeStats } from '../../selectors.js'
 import { todoTimeText, recurText } from '../../format.js'
-import { fmtDateTime, fmtDurationMin, endOfDayTs, startOfDayTs, DAY_MS } from '../../utils/date.js'
+import { fmtDateTime, fmtDurationMin, fmtTime, endOfDayTs, startOfDayTs, DAY_MS } from '../../utils/date.js'
 import { askConfirm, showToast } from '../../ui.js'
 import Drawer from '../ui/Drawer.vue'
 import Icon from '../ui/Icon.vue'
@@ -157,6 +170,22 @@ const router = useRouter()
 
 const todo = computed(() => store.state.todos.find((t) => t.id === props.todoId) || null)
 const parentTodo = computed(() => (todo.value && todo.value.parentId ? store.state.todos.find((t) => t.id === todo.value.parentId) || null : null))
+
+// 补记专注：一键生成「向前 N 分钟」的专注记录，挂到当前任务上
+const BACKFILL_MINS = [15, 25, 45, 60, 90]
+
+function backfillSession(mins) {
+  if (!todo.value) return
+  const s = store.addManualSession({ minutes: mins, targetType: 'todo', targetId: todo.value.id })
+  if (!s) return
+  showToast(`已补记 ${mins} 分钟专注（${fmtTime(s.startAt)} - ${fmtTime(s.endAt)}）`)
+}
+
+function modeText(mode) {
+  if (mode === 'pomodoro') return '番茄'
+  if (mode === 'manual') return '补记'
+  return '自由'
+}
 
 // 便捷记录时间：选事项 + 自定义分钟（与「专注自动累加」并存）
 const logItemId = ref('')
@@ -392,6 +421,35 @@ async function removeSub(sub) {
 
 .block {
   margin-bottom: 16px;
+}
+
+.bf-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+}
+
+.bf-label {
+  font-weight: 700;
+}
+
+.bf-chip {
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--text-dim);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.bf-chip:active {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent-deep);
 }
 
 .quick-time {
