@@ -1063,3 +1063,40 @@ describe('任务关联项目', () => {
     w.unmount()
   })
 })
+
+describe('TaskDrawer 补记专注快捷键', () => {
+  it('抽屉里点「＋25′」即补记 25 分钟专注并挂到该任务上', async () => {
+    const t = store.addTodo({ title: '补记任务' })
+    const w = mount(TaskDrawer, { props: { open: true, todoId: t.id } })
+    await nextTick()
+    const panel = document.querySelector('.drawer-panel')
+    expect(panel.textContent).toContain('补记专注')
+    const chip = [...panel.querySelectorAll('button')].find((b) => b.textContent.trim() === '＋25′')
+    expect(chip).toBeTruthy()
+    chip.click()
+    await nextTick()
+
+    expect(store.state.sessions).toHaveLength(1)
+    const s = store.state.sessions[0]
+    expect(s.durationMin).toBe(25)
+    expect(s.manual).toBe(true)
+    expect(s.targetType).toBe('todo')
+    expect(s.targetId).toBe(t.id)
+    // 当天专注记录里出现「补记」标签与 25 分钟
+    const p2 = document.querySelector('.drawer-panel')
+    expect(p2.textContent).toContain('补记')
+    expect(p2.textContent).toContain('25 分钟')
+    expect(p2.textContent).toContain('专注记录（1）')
+    w.unmount()
+  })
+
+  it('多个快捷时长都在：15/25/45/60/90', async () => {
+    const t = store.addTodo({ title: '补记任务2' })
+    const w = mount(TaskDrawer, { props: { open: true, todoId: t.id } })
+    await nextTick()
+    const panel = document.querySelector('.drawer-panel')
+    const texts = [...panel.querySelectorAll('.bf-chip')].map((b) => b.textContent.trim())
+    expect(texts).toEqual(['＋15′', '＋25′', '＋45′', '＋60′', '＋90′'])
+    w.unmount()
+  })
+})
