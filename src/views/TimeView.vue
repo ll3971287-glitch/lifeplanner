@@ -29,6 +29,11 @@
     <section class="card chart-card">
       <div class="row-between gap8 wrap">
         <span class="chart-title"><Icon name="timer" :size="14" /> 时间分配</span>
+        <span v-if="selectedStatus" class="ds-badge" :title="`${selDayText}：${selectedStatus.name}`">
+          {{ selectedStatus.emoji }} {{ selectedStatus.name }}
+        </span>
+      </div>
+      <div class="row-end">
         <SegControl :model-value="days" :options="dayOptions" @update:model-value="days = $event" />
       </div>
       <TimePieChart :plan="plan" :days="days" />
@@ -41,6 +46,26 @@
         <span class="muted mini">深色 = 非娱乐，橙色 = 娱乐</span>
       </div>
       <TimeMonthGrid :matrix="monthMatrix" :selected-day="selectedDay" @shift="shiftMonth" @day-click="pickDay" />
+
+      <!-- 天状态：点击给选中的这一天打状态，再点一次取消 -->
+      <div class="ds-bar">
+        <span class="ds-bar-label">{{ selDayText }}状态</span>
+        <div class="ds-chips">
+          <button
+            v-for="st in dayStatuses"
+            :key="st.id"
+            type="button"
+            class="ds-chip"
+            :class="{ on: selectedStatus && selectedStatus.id === st.id }"
+            @click="toggleStatus(st)"
+          >
+            <span class="ds-chip-emoji">{{ st.emoji }}</span>
+            <span class="ds-chip-name">{{ st.name }}</span>
+          </button>
+          <span v-if="!dayStatuses.length" class="muted mini">还没有状态，点右侧「设置」添加</span>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm ds-set" @click="statusOpen = true">设置</button>
+      </div>
     </section>
 
     <!-- 事项列表 -->
@@ -121,6 +146,7 @@
 
     <TimeItemFormModal :open="itemFormOpen" :item="editingItem" @close="closeItemForm" />
     <TimeLogModal :open="logOpen" :default-item-id="logItemId" :default-date="logDate" @close="logOpen = false" />
+    <DayStatusModal :open="statusOpen" @close="statusOpen = false" />
   </div>
 </template>
 
@@ -133,8 +159,9 @@ import TimePieChart from '../components/time/TimePieChart.vue'
 import TimeMonthGrid from '../components/time/TimeMonthGrid.vue'
 import TimeItemFormModal from '../components/time/TimeItemFormModal.vue'
 import TimeLogModal from '../components/time/TimeLogModal.vue'
+import DayStatusModal from '../components/time/DayStatusModal.vue'
 import { store } from '../store.js'
-import { timeDayTotals, timeRangePlan, timeItemStats, timeMonthMatrix } from '../selectors.js'
+import { timeDayTotals, timeRangePlan, timeItemStats, timeMonthMatrix, dayStatusMap } from '../selectors.js'
 import { freqLabel, fmtMinutes } from '../timeMeta.js'
 import { fmtDate, startOfDayTs } from '../utils/date.js'
 import { showToast } from '../ui.js'
@@ -173,6 +200,23 @@ function restText(it) {
 const today = computed(() => timeDayTotals(store.state, selectedDay.value))
 const plan = computed(() => timeRangePlan(store.state, days.value, selectedDay.value))
 
+
+// 天状态：可自定义的 emoji + 名字（≤2 字），每天可标一个
+const statusOpen = ref(false)
+const dayStatuses = computed(() => [...(store.state.dayStatuses || [])].sort((a, b) => (a.order || 0) - (b.order || 0)))
+const statusMap = computed(() => dayStatusMap(store.state))
+const selectedStatus = computed(() => statusMap.value[fmtDate(selectedDay.value)] || null)
+
+function toggleStatus(st) {
+  const day = fmtDate(selectedDay.value)
+  if (selectedStatus.value && selectedStatus.value.id === st.id) {
+    store.setDayStatus(day, null)
+    showToast(`已清除 ${selDayText.value}的状态`)
+    return
+  }
+  store.setDayStatus(day, st.id)
+  showToast(`${selDayText.value}记为「${st.emoji} ${st.name}」`)
+}
 
 // 月历图（可切换到上/下个月）
 const monthCursor = ref({ year: new Date().getFullYear(), month: new Date().getMonth() })
@@ -301,6 +345,71 @@ function pickDay(dayTs) {
 
 .ov-sub {
   margin: 0;
+}
+
+.ds-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent-deep);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.ds-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+}
+
+.ds-bar-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-dim);
+  flex: none;
+}
+
+.ds-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.ds-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-dim);
+}
+
+.ds-chip.on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent-deep);
+}
+
+.ds-chip-emoji {
+  font-size: 14px;
+  line-height: 1;
+}
+
+.ds-set {
+  flex: none;
 }
 
 .chart-title {
