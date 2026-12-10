@@ -37,6 +37,7 @@
           :style="{ '--fill': (c.entPct == null ? 0 : c.entPct) + '%' }"
         />
         <span class="mg-date">{{ c.date }}</span>
+        <span v-if="c.status" class="mg-emoji" :title="c.status.name">{{ c.status.emoji }}</span>
         <span class="mg-pct" :class="{ empty: c.pct == null }">{{ c.pct == null ? '—' : c.pct + '%' }}</span>
       </button>
     </div>
@@ -197,6 +198,16 @@ const todayTs = computed(() => startOfDayTs(Date.now()))
   --c-deep: #f59f00; /* 琥珀橙 */
   --c-light: color-mix(in srgb, #f59f00 16%, var(--card));
   border-top: 1px solid color-mix(in srgb, var(--card) 55%, var(--line));
+}
+
+.mg-emoji {
+  position: absolute;
+  top: 1px;
+  right: 2px;
+  z-index: 2;
+  font-size: 12px;
+  line-height: 1;
+  filter: drop-shadow(0 1px 1px color-mix(in srgb, var(--card) 70%, transparent));
 }
 
 .mg-pct {
