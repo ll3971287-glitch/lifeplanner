@@ -499,16 +499,16 @@ describe('首页时间卡片', () => {
   })
 })
 
-describe('首页右上角时间入口', () => {
-  it('首页右上角有时间按钮，点击进入时间板块', async () => {
+describe('首页右上角打卡入口', () => {
+  it('首页右上角是打卡按钮，点击进入打卡板块', async () => {
     const { w, router } = mountHome()
     await nextTick()
     const btn = w.find('.time-entry')
     expect(btn.exists()).toBe(true)
-    expect(btn.text()).toContain('时间')
+    expect(btn.text()).toContain('打卡')
     await btn.trigger('click')
     await new Promise((r) => setTimeout(r, 10))
-    expect(router.currentRoute.value.path).toBe('/time')
+    expect(router.currentRoute.value.path).toBe('/checkins')
     w.unmount()
   })
 })
