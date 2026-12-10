@@ -10,6 +10,7 @@ import {
   timeRangePlan,
   timeDayRatio,
   timeMonthMatrix,
+  dayStatusMap,
 } from '../src/selectors.js'
 import { fmtMinutes, allowedOnDay } from '../src/timeMeta.js'
 import TimeView from '../src/views/TimeView.vue'
@@ -554,6 +555,113 @@ describe('月历图：点日期切换记录日期', () => {
       expect(selCells[0].classes()).toContain('today')
       expect(w.text()).not.toContain('回到今天')
     }
+    w.unmount()
+  })
+})
+
+describe('天状态：自定义 emoji + 名字（≤2 字）', () => {
+  it('默认带三个状态，名字最多两个字', () => {
+    expect(store.state.dayStatuses.length).toBe(3)
+    const st = store.addDayStatus({ emoji: '🔥', name: '超棒棒' })
+    expect(st.name).toBe('超棒')
+    expect(st.emoji).toBe('🔥')
+    // 空名字不创建
+    expect(store.addDayStatus({ emoji: '😐', name: '  ' })).toBeNull()
+  })
+
+  it('改名字/emoji、删除状态会连带清掉对应日期的记录', () => {
+    const st = store.addDayStatus({ emoji: '🔥', name: '超棒' })
+    store.updateDayStatus(st.id, { name: '很棒', emoji: '✨' })
+    expect(store.state.dayStatuses.find((x) => x.id === st.id)).toMatchObject({ name: '很棒', emoji: '✨' })
+    // 超过两个字会被截断
+    store.updateDayStatus(st.id, { name: '一二三四' })
+    expect(store.state.dayStatuses.find((x) => x.id === st.id).name).toBe('一二')
+
+    const d = fmtDate(today0())
+    store.setDayStatus(d, st.id)
+    expect(dayStatusMap(store.state)[d]).toMatchObject({ emoji: '✨', name: '一二' })
+
+    store.deleteDayStatus(st.id)
+    expect(store.state.dayStatusRecords).toHaveLength(0)
+    expect(dayStatusMap(store.state)[d]).toBeUndefined()
+  })
+
+  it('一天只有一个状态：重填覆盖，传 null 清除', () => {
+    const [a, b] = store.state.dayStatuses
+    const d = fmtDate(today0())
+    store.setDayStatus(d, a.id)
+    store.setDayStatus(d, b.id)
+    expect(store.state.dayStatusRecords).toHaveLength(1)
+    expect(dayStatusMap(store.state)[d].id).toBe(b.id)
+    store.setDayStatus(d, null)
+    expect(store.state.dayStatusRecords).toHaveLength(0)
+  })
+
+  it('月历矩阵的每一天带上状态；页面上 emoji 显示在格子右上角，饼图右上角显示 emoji + 名字', async () => {
+    const d = today0()
+    const st = store.addDayStatus({ emoji: '🌤', name: '晴天' })
+    store.setDayStatus(fmtDate(d), st.id)
+
+    const m = timeMonthMatrix(store.state, new Date().getFullYear(), new Date().getMonth(), Date.now())
+    const cell = m.cells.find((c) => c.day === d)
+    expect(cell.status).toMatchObject({ emoji: '🌤', name: '晴天' })
+
+    const w = mount(TimeView)
+    await nextTick()
+    const todayCell = w.findAll('.mg-cell').find((c) => c.classes().includes('today'))
+    expect(todayCell.find('.mg-emoji').text()).toBe('🌤')
+    // 饼图卡片右上角：完整显示 emoji + 名字
+    const badge = w.find('.ds-badge')
+    expect(badge.exists()).toBe(true)
+    expect(badge.text()).toBe('🌤 晴天')
+    w.unmount()
+  })
+
+  it('点状态小标签给选中的日期打状态，再点一次取消；可新增自定义状态', async () => {
+    const w = mount(TimeView)
+    await nextTick()
+    const chips = () => w.findAll('.ds-chip')
+    expect(chips().length).toBe(3)
+
+    await chips()[0].trigger('click')
+    await nextTick()
+    expect(store.state.dayStatusRecords).toHaveLength(1)
+    expect(chips()[0].classes()).toContain('on')
+    expect(w.find('.ds-badge').exists()).toBe(true)
+
+    await chips()[0].trigger('click')
+    await nextTick()
+    expect(store.state.dayStatusRecords).toHaveLength(0)
+    expect(w.find('.ds-badge').exists()).toBe(false)
+
+    // 打开设置，新增一个状态
+    await w.findAll('button').find((b) => b.text() === '设置').trigger('click')
+    await nextTick()
+    const panel = document.body.querySelector('.modal-panel')
+    expect(panel).toBeTruthy()
+    const inputs = panel.querySelectorAll('input')
+    const addInputs = [...inputs].slice(-2)
+    addInputs[0].value = '🎯'
+    addInputs[0].dispatchEvent(new Event('input'))
+    addInputs[1].value = '专注'
+    addInputs[1].dispatchEvent(new Event('input'))
+    await nextTick()
+    ;[...panel.querySelectorAll('button')].find((b) => b.textContent.includes('添加')).click()
+    await nextTick()
+    expect(store.state.dayStatuses.some((x) => x.name === '专注' && x.emoji === '🎯')).toBe(true)
+    expect(chips().length).toBe(4)
+    w.unmount()
+  })
+
+  it('名字输入框最多两个字', async () => {
+    const w = mount(TimeView)
+    await nextTick()
+    await w.findAll('button').find((b) => b.text() === '设置').trigger('click')
+    await nextTick()
+    const panel = document.body.querySelector('.modal-panel')
+    const nameInputs = [...panel.querySelectorAll('input.dsm-name')]
+    expect(nameInputs.length).toBeGreaterThan(0)
+    nameInputs.forEach((i) => expect(i.getAttribute('maxlength')).toBe('2'))
     w.unmount()
   })
 })
