@@ -501,42 +501,45 @@ describe('时间板块：月历图', () => {
   })
 })
 
-describe('月历图：点击日期补记', () => {
-  it('点击过去的日期会打开补记弹层并预填该日期，保存后记到那天', async () => {
-    const it = store.addTimeItem({ name: '学习', minMin: 0 })
+describe('月历图：点日期切换记录日期', () => {
+  it('点过去日期后，下面的增减直接记到那一天，并显示那天的完成情况', async () => {
+    const it = store.addTimeItem({ name: '学习', minMin: 60 })
     const w = mount(TimeView)
     await nextTick()
 
     const cells = w.findAll('.mg-cell').filter((c) => !c.classes().includes('pad'))
     const past = cells.find((c) => !c.classes().includes('future') && !c.classes().includes('today'))
     expect(past).toBeTruthy()
+    const dayText = past.attributes('title') !== '未来日期不能补记'
+    expect(dayText).toBe(true)
     await past.trigger('click')
     await nextTick()
 
-    const panel = document.body.querySelector('.modal-panel')
-    expect(panel).toBeTruthy()
-    const dateInput = panel.querySelector('input[type="date"]')
-    // 该日期 < 今天（补记）
-    expect(new Date(dateInput.value).getTime()).toBeLessThan(startOfDayTs(Date.now()))
+    // 不再弹窗，而是切换了记录日期
+    expect(document.body.querySelector('.modal-panel')).toBeNull()
+    expect(w.text()).toContain('回到今天')
+    expect(w.findAll('.mg-cell.sel').length).toBe(1)
 
-    // 选事项 + 时长 → 保存
-    const sel = panel.querySelector('select')
-    sel.value = it.id
-    sel.dispatchEvent(new Event('change'))
-    const mins = [...panel.querySelectorAll('input[type="number"]')][0]
-    mins.value = '40'
-    mins.dispatchEvent(new Event('input'))
+    // 快捷 ＋60 → 记到选中的那一天（不是今天）
+    await w.find('.step-input').setValue(60)
+    await w.findAll('.q-btn').find((b) => b.text() === '＋').trigger('click')
     await nextTick()
-    ;[...panel.querySelectorAll('button')].find((b) => b.textContent.includes('保存')).click()
-    await nextTick()
-
     expect(store.state.timeLogs).toHaveLength(1)
-    expect(store.state.timeLogs[0].minutes).toBe(40)
-    expect(fmtDate(startOfDayTs(store.state.timeLogs[0].at))).toBe(dateInput.value)
+    const log = store.state.timeLogs[0]
+    expect(log.minutes).toBe(60)
+    expect(startOfDayTs(log.at)).toBeLessThan(startOfDayTs(Date.now()))
+    // 列表显示那天的进度（60/60 达标）
+    const row = w.findAll('.t-item').find((r) => r.text().includes('学习'))
+    expect(row.text()).toContain('达标')
+
+    // 回到今天
+    await w.findAll('button').find((b) => b.text().includes('回到今天')).trigger('click')
+    await nextTick()
+    expect(w.text()).not.toContain('回到今天')
     w.unmount()
   })
 
-  it('未来日期不可点击（不能补记未来）', async () => {
+  it('未来日期不可点击', async () => {
     const w = mount(TimeView)
     await nextTick()
     const cells = w.findAll('.mg-cell').filter((c) => !c.classes().includes('pad'))
@@ -545,7 +548,11 @@ describe('月历图：点击日期补记', () => {
       expect(future[0].attributes('disabled')).toBeDefined()
       await future[0].trigger('click')
       await nextTick()
-      expect(document.body.querySelector('.modal-panel')).toBeNull()
+      // 选中日期不变，仍是今天
+      const selCells = w.findAll('.mg-cell.sel')
+      expect(selCells).toHaveLength(1)
+      expect(selCells[0].classes()).toContain('today')
+      expect(w.text()).not.toContain('回到今天')
     }
     w.unmount()
   })
