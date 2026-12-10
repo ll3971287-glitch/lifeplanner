@@ -943,6 +943,7 @@ export function timeMonthMatrix(state, year, month, nowTs = Date.now()) {
   // 周一为一周第一天
   const firstWeekday = (new Date(year, month, 1).getDay() + 6) % 7
   const today = startOfDayTs(nowTs)
+  const statusMap = dayStatusMap(state)
   const cells = []
   let sumReq = 0
   let sumDoneNon = 0
@@ -960,6 +961,7 @@ export function timeMonthMatrix(state, year, month, nowTs = Date.now()) {
       pct: ratio.pct,
       nonEntPct: ratio.nonEntPct,
       entPct: ratio.entPct,
+      status: statusMap[fmtDate(day)] || null,
     })
     // 月总计：只统计已经过去的天（含今天）
     if (day > today) continue
@@ -995,4 +997,21 @@ export function timeMonthMatrix(state, year, month, nowTs = Date.now()) {
       reqMin: sumReq,
     },
   }
+}
+
+// ---------- 天状态 ----------
+// 日期（YYYY-MM-DD）→ 该天的状态 { id, emoji, name }
+export function dayStatusMap(state) {
+  const byId = new Map((state.dayStatuses || []).map((s) => [s.id, s]))
+  const map = {}
+  for (const rec of state.dayStatusRecords || []) {
+    const st = byId.get(rec.statusId)
+    if (st) map[rec.date] = { id: st.id, emoji: st.emoji, name: st.name }
+  }
+  return map
+}
+
+// 某一天的状态（无则 null）
+export function dayStatusOf(state, dayTs) {
+  return dayStatusMap(state)[fmtDate(dayTs)] || null
 }
