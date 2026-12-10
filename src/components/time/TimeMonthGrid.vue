@@ -21,7 +21,7 @@
         :key="c.day"
         type="button"
         class="mg-cell"
-        :class="{ future: c.future, today: c.day === todayTs }"
+        :class="{ future: c.future, today: c.day === todayTs, sel: props.selectedDay === c.day }"
         :disabled="c.future"
         :title="c.future ? '未来日期不能补记' : '点一下补记这一天的时间'"
         @click="$emit('day-click', c.day)"
@@ -67,6 +67,8 @@ import { startOfDayTs } from '../../utils/date.js'
 const props = defineProps({
   // timeMonthMatrix 的结果
   matrix: { type: Object, required: true },
+  // 当前查看/记录的日期（高亮）
+  selectedDay: { type: Number, default: null },
 })
 
 defineEmits(['shift', 'day-click'])
@@ -147,6 +149,11 @@ const todayTs = computed(() => startOfDayTs(Date.now()))
 
 .mg-cell:not(.future):active {
   transform: scale(0.97);
+}
+
+.mg-cell.sel {
+  border-color: var(--accent-deep);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
 .mg-cell.today {
