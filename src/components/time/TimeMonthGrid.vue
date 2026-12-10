@@ -16,11 +16,15 @@
 
     <div class="mg-cells">
       <span v-for="i in matrix.firstWeekday" :key="'pad' + i" class="mg-cell pad" />
-      <div
+      <button
         v-for="c in matrix.cells"
         :key="c.day"
+        type="button"
         class="mg-cell"
         :class="{ future: c.future, today: c.day === todayTs }"
+        :disabled="c.future"
+        :title="c.future ? '未来日期不能补记' : '点一下补记这一天的时间'"
+        @click="$emit('day-click', c.day)"
       >
         <span
           class="mg-bg non"
@@ -34,7 +38,7 @@
         />
         <span class="mg-date">{{ c.date }}</span>
         <span class="mg-pct" :class="{ empty: c.pct == null }">{{ c.pct == null ? '—' : c.pct + '%' }}</span>
-      </div>
+      </button>
     </div>
 
     <div class="mg-legend">
@@ -65,7 +69,7 @@ const props = defineProps({
   matrix: { type: Object, required: true },
 })
 
-defineEmits(['shift'])
+defineEmits(['shift', 'day-click'])
 
 const todayTs = computed(() => startOfDayTs(Date.now()))
 </script>
@@ -115,6 +119,9 @@ const todayTs = computed(() => startOfDayTs(Date.now()))
 
 .mg-cell {
   position: relative;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
   overflow: hidden;
   min-height: 50px;
   border-radius: 8px;
@@ -135,6 +142,11 @@ const todayTs = computed(() => startOfDayTs(Date.now()))
 
 .mg-cell.future {
   opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.mg-cell:not(.future):active {
+  transform: scale(0.97);
 }
 
 .mg-cell.today {
