@@ -50,6 +50,8 @@ import { showToast } from '../../ui.js'
 const props = defineProps({
   open: { type: Boolean, default: false },
   defaultItemId: { type: String, default: '' },
+  // 指定日期（补记），为空则默认今天
+  defaultDate: { type: Number, default: null },
 })
 const emit = defineEmits(['close', 'saved'])
 
@@ -60,12 +62,12 @@ const dateStr = ref(fmtDate(Date.now()))
 const todayStr = fmtDate(Date.now())
 
 watch(
-  () => props.open,
-  (v) => {
+  () => [props.open, props.defaultDate],
+  ([v]) => {
     if (!v) return
     itemId.value = props.defaultItemId || ''
     minutes.value = 30
-    dateStr.value = fmtDate(Date.now())
+    dateStr.value = fmtDate(props.defaultDate == null ? Date.now() : props.defaultDate)
   },
   { immediate: true }
 )
