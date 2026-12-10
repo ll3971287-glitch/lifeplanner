@@ -38,7 +38,7 @@ const TAB_META = {
   calendar: { label: '日历', icon: 'calendar', to: '/calendar' },
   time: { label: '时间', icon: 'timer', to: '/time' },
 }
-const DEFAULT_ORDER = ['home', 'todos', 'projects', 'calendar', 'time']
+const DEFAULT_ORDER = ['home', 'todos', 'time', 'projects', 'calendar']
 
 const navRef = ref(null)
 const orders = ref([...DEFAULT_ORDER])
