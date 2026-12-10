@@ -59,6 +59,13 @@ export function defaultState() {
     otherBudgets: [],
     timeItems: [],
     timeLogs: [],
+    // 天状态：可自定义的「emoji + 名字（≤2 字）」列表，以及每天选中的状态
+    dayStatuses: [
+      { id: uid(), emoji: '😄', name: '很好', order: 0, createdAt: 0 },
+      { id: uid(), emoji: '🙂', name: '还行', order: 1, createdAt: 0 },
+      { id: uid(), emoji: '😔', name: '不好', order: 2, createdAt: 0 },
+    ],
+    dayStatusRecords: [],
   }
 }
 
@@ -106,7 +113,7 @@ export function normalizeData(raw) {
   const out = { ...def }
   if (raw && typeof raw === 'object') {
     if (typeof raw.version === 'number') out.version = raw.version
-    for (const arr of ['tags', 'todos', 'projects', 'projectSubTasks', 'checkins', 'checkinRecords', 'sessions', 'reviews', 'blueprints', 'relations', 'goals', 'mediaItems', 'foodItems', 'rewards', 'rewardRedemptions', 'otherBudgets', 'timeItems', 'timeLogs']) {
+    for (const arr of ['tags', 'todos', 'projects', 'projectSubTasks', 'checkins', 'checkinRecords', 'sessions', 'reviews', 'blueprints', 'relations', 'goals', 'mediaItems', 'foodItems', 'rewards', 'rewardRedemptions', 'otherBudgets', 'timeItems', 'timeLogs', 'dayStatuses', 'dayStatusRecords']) {
       if (Array.isArray(raw[arr])) out[arr] = raw[arr]
     }
     // 专注链预设：旧版单条文案自动迁移为预设列表
@@ -1440,6 +1447,59 @@ export function createStore({ dbImpl = db, now = () => Date.now() } = {}) {
     scheduleSave()
   }
 
+  // ---------- 天状态 ----------
+  // 名字最多两个字
+  function clipStatusName(v) {
+    return String(v == null ? '' : v).trim().slice(0, 2)
+  }
+
+  function addDayStatus({ emoji = '🙂', name = '' } = {}) {
+    const item = {
+      id: uid(),
+      emoji: String(emoji || '🙂').trim().slice(0, 4) || '🙂',
+      name: clipStatusName(name),
+      order: state.dayStatuses.length,
+      createdAt: now(),
+    }
+    if (!item.name) return null
+    state.dayStatuses.push(item)
+    scheduleSave()
+    return item
+  }
+
+  function updateDayStatus(id, p = {}) {
+    const item = state.dayStatuses.find((x) => x.id === id)
+    if (!item) return null
+    if ('emoji' in p) item.emoji = String(p.emoji || '').trim().slice(0, 4) || item.emoji
+    if ('name' in p) {
+      const n = clipStatusName(p.name)
+      if (n) item.name = n
+    }
+    scheduleSave()
+    return item
+  }
+
+  function deleteDayStatus(id) {
+    state.dayStatuses = state.dayStatuses.filter((x) => x.id !== id)
+    state.dayStatusRecords = state.dayStatusRecords.filter((r) => r.statusId !== id)
+    scheduleSave()
+  }
+
+  // 给某一天填状态（传 null 表示清除）
+  function setDayStatus(dateStr, statusId) {
+    if (!dateStr) return null
+    state.dayStatusRecords = state.dayStatusRecords.filter((r) => r.date !== dateStr)
+    if (!statusId) {
+      scheduleSave()
+      return null
+    }
+    if (!state.dayStatuses.some((s) => s.id === statusId)) return null
+    const rec = { id: uid(), date: String(dateStr), statusId, createdAt: now() }
+    state.dayStatusRecords.push(rec)
+    scheduleSave()
+    return rec
+  }
+
   // ---------- 复盘 ----------
   function addReview({ type = 'day', periodDate = null, fields = {}, goals = [] } = {}) {
     const r = {
@@ -1516,7 +1576,7 @@ export function createStore({ dbImpl = db, now = () => Date.now() } = {}) {
     return JSON.parse(JSON.stringify({ ...state, version: 1 }))
   }
 
-  const DATA_ARRS = ['tags', 'todos', 'projects', 'projectSubTasks', 'checkins', 'checkinRecords', 'sessions', 'reviews', 'blueprints', 'relations', 'goals', 'mediaItems', 'foodItems', 'rewards', 'rewardRedemptions', 'otherBudgets', 'timeItems', 'timeLogs']
+  const DATA_ARRS = ['tags', 'todos', 'projects', 'projectSubTasks', 'checkins', 'checkinRecords', 'sessions', 'reviews', 'blueprints', 'relations', 'goals', 'mediaItems', 'foodItems', 'rewards', 'rewardRedemptions', 'otherBudgets', 'timeItems', 'timeLogs', 'dayStatuses', 'dayStatusRecords']
 
   function assertValidData(d) {
     if (!d || typeof d !== 'object') throw new Error('文件内容不是有效的数据对象')
@@ -1645,6 +1705,10 @@ export function createStore({ dbImpl = db, now = () => Date.now() } = {}) {
     deleteTimeItem,
     addTimeLog,
     deleteTimeLog,
+    addDayStatus,
+    updateDayStatus,
+    deleteDayStatus,
+    setDayStatus,
     setFocusTimeItem,
     setSetting,
     init,
