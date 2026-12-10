@@ -35,7 +35,7 @@
         <span class="chart-title"><Icon name="calendar" :size="14" /> 月历图</span>
         <span class="muted mini">深色 = 非娱乐，橙色 = 娱乐</span>
       </div>
-      <TimeMonthGrid :matrix="monthMatrix" @shift="shiftMonth" />
+      <TimeMonthGrid :matrix="monthMatrix" @shift="shiftMonth" @day-click="openLogForDay" />
     </section>
 
     <!-- 事项列表 -->
@@ -115,7 +115,7 @@
     </section>
 
     <TimeItemFormModal :open="itemFormOpen" :item="editingItem" @close="closeItemForm" />
-    <TimeLogModal :open="logOpen" :default-item-id="logItemId" @close="logOpen = false" />
+    <TimeLogModal :open="logOpen" :default-item-id="logItemId" :default-date="logDate" @close="logOpen = false" />
   </div>
 </template>
 
@@ -234,9 +234,17 @@ function closeItemForm() {
 
 const logOpen = ref(false)
 const logItemId = ref('')
-function openLog(itemId = '') {
+const logDate = ref(null)
+
+function openLog(itemId = '', dateTs = null) {
   logItemId.value = itemId || ''
+  logDate.value = dateTs
   logOpen.value = true
+}
+
+// 点月历图里的某一天 → 补记那一天的时间
+function openLogForDay(dayTs) {
+  openLog('', dayTs)
 }
 </script>
 
