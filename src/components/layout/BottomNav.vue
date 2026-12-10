@@ -36,9 +36,9 @@ const TAB_META = {
   todos: { label: '待办', icon: 'todo', to: '/todos' },
   projects: { label: '项目', icon: 'briefcase', to: '/projects' },
   calendar: { label: '日历', icon: 'calendar', to: '/calendar' },
-  checkins: { label: '打卡', icon: 'checkCircle', to: '/checkins' },
+  time: { label: '时间', icon: 'timer', to: '/time' },
 }
-const DEFAULT_ORDER = ['home', 'todos', 'projects', 'calendar', 'checkins']
+const DEFAULT_ORDER = ['home', 'todos', 'projects', 'calendar', 'time']
 
 const navRef = ref(null)
 const orders = ref([...DEFAULT_ORDER])
