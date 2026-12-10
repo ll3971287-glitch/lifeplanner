@@ -78,6 +78,10 @@ const groups = [
     ],
   },
   {
+    label: '习惯',
+    items: [{ label: '打卡', to: '/checkins', icon: 'checkCircle' }],
+  },
+  {
     label: '激励',
     items: [{ label: '兑换商店', to: '/shop', icon: 'gamepad' }],
   },
