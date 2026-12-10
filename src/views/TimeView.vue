@@ -7,12 +7,17 @@
           <span class="ov-icon"><Icon name="timer" :size="18" /></span>
           <div class="ov-num-box">
             <span class="ov-num">{{ fmtMinutes(today.totalMin) }}</span>
-            <span class="muted mini">今天累计</span>
+            <span class="muted mini">{{ selDayText }}累计</span>
           </div>
         </div>
-        <button type="button" class="btn btn-primary btn-sm" @click="openLog()">
-          <Icon name="plus" :size="14" /> 记录时间
-        </button>
+        <div class="row gap6">
+          <button v-if="!isTodaySel" type="button" class="btn btn-outline btn-sm" @click="selectedDay = startOfDayTs(Date.now())">
+            回到今天
+          </button>
+          <button type="button" class="btn btn-primary btn-sm" @click="openLog('', selectedDay)">
+            <Icon name="plus" :size="14" /> 记录时间
+          </button>
+        </div>
       </div>
       <p class="muted mini ov-sub">
         {{ items.length }} 个事项 · 今日达标 {{ okCount }} 项
@@ -35,13 +40,13 @@
         <span class="chart-title"><Icon name="calendar" :size="14" /> 月历图</span>
         <span class="muted mini">深色 = 非娱乐，橙色 = 娱乐</span>
       </div>
-      <TimeMonthGrid :matrix="monthMatrix" @shift="shiftMonth" @day-click="openLogForDay" />
+      <TimeMonthGrid :matrix="monthMatrix" :selected-day="selectedDay" @shift="shiftMonth" @day-click="pickDay" />
     </section>
 
     <!-- 事项列表 -->
     <section class="card list-card">
       <div class="row-between list-head">
-        <h3 class="sec-title">时间事项（{{ items.length }}）</h3>
+        <h3 class="sec-title">时间事项（{{ items.length }}）<span class="muted mini">{{ selDayText }}</span></h3>
         <button type="button" class="btn btn-outline btn-sm" @click="openCreate">
           <Icon name="plus" :size="13" /> 新增事项
         </button>
@@ -131,11 +136,15 @@ import TimeLogModal from '../components/time/TimeLogModal.vue'
 import { store } from '../store.js'
 import { timeDayTotals, timeRangePlan, timeItemStats, timeMonthMatrix } from '../selectors.js'
 import { freqLabel, fmtMinutes } from '../timeMeta.js'
-import { fmtDate } from '../utils/date.js'
+import { fmtDate, startOfDayTs } from '../utils/date.js'
 import { showToast } from '../ui.js'
 
 // 进入即定位到「1 天」
 const days = ref(1)
+// 当前查看/记录的日期（点月历可切换，默认今天）
+const selectedDay = ref(startOfDayTs(Date.now()))
+const isTodaySel = computed(() => selectedDay.value === startOfDayTs(Date.now()))
+const selDayText = computed(() => (isTodaySel.value ? '今天' : fmtDate(selectedDay.value)))
 const dayOptions = [
   { label: '1 天', value: 1 },
   { label: '7 天', value: 7 },
@@ -160,8 +169,10 @@ function restText(it) {
   if (st.restReason === 'notStarted') return `${fmtDate(it.startedAt)} 开始`
   return '今天休息'
 }
-const today = computed(() => timeDayTotals(store.state, Date.now()))
-const plan = computed(() => timeRangePlan(store.state, days.value, Date.now()))
+// 图表与总览都跟随「选中日期」
+const today = computed(() => timeDayTotals(store.state, selectedDay.value))
+const plan = computed(() => timeRangePlan(store.state, days.value, selectedDay.value))
+
 
 // 月历图（可切换到上/下个月）
 const monthCursor = ref({ year: new Date().getFullYear(), month: new Date().getMonth() })
@@ -171,7 +182,7 @@ function shiftMonth(delta) {
   monthCursor.value = { year: d.getFullYear(), month: d.getMonth() }
 }
 
-const statsList = computed(() => items.value.map((it) => timeItemStats(store.state, it, Date.now())))
+const statsList = computed(() => items.value.map((it) => timeItemStats(store.state, it, selectedDay.value)))
 const okCount = computed(() => statsList.value.filter((s) => s.state === 'ok').length)
 const needsCount = computed(() => statsList.value.filter((s) => s.state === 'low').length)
 
@@ -185,7 +196,7 @@ function itemStyle(it) {
 }
 
 function stat(it) {
-  return timeItemStats(store.state, it, Date.now())
+  return timeItemStats(store.state, it, selectedDay.value)
 }
 
 // 自定义增减的分钟数（默认 15）
@@ -209,12 +220,12 @@ function quick(it, delta) {
       showToast('今天还没有记录，无法减少', 'err')
       return
     }
-    store.addTimeLog({ itemId: it.id, minutes: -use, source: 'manual' })
-    showToast(`已减少 ${use} 分钟`)
+    store.addTimeLog({ itemId: it.id, minutes: -use, at: selectedDay.value + 12 * 3600000, source: 'manual' })
+    showToast(`已减少 ${use} 分钟（${selDayText.value}）`)
     return
   }
-  store.addTimeLog({ itemId: it.id, minutes: delta, source: 'manual' })
-  showToast(`已记录 ${delta} 分钟到「${it.name}」`)
+  store.addTimeLog({ itemId: it.id, minutes: delta, at: selectedDay.value + 12 * 3600000, source: 'manual' })
+  showToast(`已记录 ${delta} 分钟到「${it.name}」（${selDayText.value}）`)
 }
 
 const itemFormOpen = ref(false)
@@ -242,9 +253,12 @@ function openLog(itemId = '', dateTs = null) {
   logOpen.value = true
 }
 
-// 点月历图里的某一天 → 补记那一天的时间
-function openLogForDay(dayTs) {
-  openLog('', dayTs)
+// 点月历图里的某一天 → 下面的增减与显示都切到那一天
+function pickDay(dayTs) {
+  const day = startOfDayTs(dayTs)
+  if (day > startOfDayTs(Date.now())) return
+  selectedDay.value = day
+  showToast(`已切换到 ${fmtDate(selectedDay.value)}，下面的增减会记到这一天`)
 }
 </script>
 
