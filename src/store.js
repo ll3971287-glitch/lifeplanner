@@ -783,15 +783,15 @@ export function createStore({ dbImpl = db, now = () => Date.now() } = {}) {
   }
 
   // 补记打卡：按「向前 N 分钟」补一条专注历史记录（参与金币计算）
-  function addManualSession({ minutes, endAt = null } = {}) {
+  function addManualSession({ minutes, endAt = null, targetType = 'none', targetId = null } = {}) {
     const mins = Math.min(1440, Math.round(Number(minutes) || 0))
     if (mins <= 0) return null
     const e = endAt == null ? now() : Number(endAt)
     const s = {
       id: uid(),
       mode: 'manual',
-      targetType: 'none',
-      targetId: null,
+      targetType: targetType || 'none',
+      targetId: targetId || null,
       startAt: Math.max(0, e - mins * 60000),
       endAt: e,
       durationMin: mins,
